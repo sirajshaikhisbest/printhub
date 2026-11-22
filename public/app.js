@@ -1,3 +1,4 @@
+import {ownerOverview,ownerQueue,ownerReports} from './owner-tools.js'
 import {palette,categories,quote} from './data.js'
 import {quotePdf,zip,imageFile,csv} from './exports.js'
 const main=document.querySelector('main'), modal=document.querySelector('#modal')
@@ -10,7 +11,8 @@ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fa
 const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
 const placement={x:80,y:84,w:140,h:152,cm:32}
 const imageCache=new Map()
-const samplePhotos={tee:'/images/product-0.webp',polo:'/images/product-1.webp',oversized:'/images/product-2.webp',hoodie:'/images/product-3.webp'}
+const stockPhoto=p=>p.id?.match(/^style-(?:[1-9]|1[0-9]|2[0-5])$/)?'/images/catalogue/'+p.id+'.webp':''
+const rackPhoto=p=>['style-1','style-25','style-3','style-4','style-9','style-11'].includes(p.id)?'/images/rack/'+p.id+'.webp':''
 const clothingPaths={
  tee:'M98 51 L128 40 Q150 53 172 40 L202 51 L262 80 L242 135 L209 121 L211 277 Q150 289 89 277 L91 121 L58 135 L38 80 Z',
  oversized:'M89 48 L128 36 Q150 49 172 36 L211 48 L272 89 L251 147 L219 131 L221 278 Q150 290 79 278 L81 131 L49 147 L28 89 Z',
@@ -46,7 +48,7 @@ function loadImage(src){
 function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=false){
  if(!canvas||!p)return
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,300,320)
- const custom=loadImage(p[which])
+ const custom=loadImage(p[which]||(which==='front'&&p.colors?.[0]===color?stockPhoto(p):''))
  if(custom?.complete&&custom.naturalWidth){
   const scale=Math.min(300/custom.naturalWidth,320/custom.naturalHeight)
   const w=custom.naturalWidth*scale,h=custom.naturalHeight*scale
@@ -119,25 +121,29 @@ function chart(p){
  return sizingNote+'<div class="table-scroll"><table><thead><tr><th>Size / age</th><th>Chest width ('+esc(p.unit)+')</th><th>Body length ('+esc(p.unit)+')</th></tr></thead><tbody>'+p.chart.map(x=>'<tr><td>'+esc(x.size)+'</td><td>'+esc(x.chest)+'</td><td>'+esc(x.length)+'</td></tr>').join('')+'</tbody></table></div>'
 }
 function home(){
- const slides=settings.slides||[]
- main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="intro"><div class="eyebrow">Custom apparel · Bulk orders</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Find the right fit for your team. Final specifications and availability are confirmed with your quote.</p></div><button class="button secondary" id="finder">Find a design</button></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
- let index=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,focused=false,hovered=false
+ document.body.classList.add('storefront')
+ const starterImages={'/images/product-1.webp':'/images/hero-waffle.webp','/images/product-3.webp':'/images/hero-team.webp'}
+ const slides=(settings.slides||[]).map(slide=>({...slide,image:starterImages[slide.image]||slide.image}))
+ main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="hero-art"></div><div class="intro"><div class="eyebrow"><span></span> Custom apparel, built for bulk</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Find the right fit for your team. Final specifications and availability are confirmed with your quote.</p></div><button class="button secondary" id="finder">Find a design</button></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
+ let index=0,frame=0
  const hero=main.querySelector('.hero')
+ const art=hero.querySelectorAll('.hero-art')
+ for(const slide of slides)if(slide.image)loadImage(slide.image)
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
  function showSlide(){
   const slide=slides[index]||{title:'Your design.\nOur craft.',text:'Custom apparel for your team.',image:'/images/hero.webp'}
   const [first,...rest]=slide.title.split('\n')
   hero.querySelector('h1').innerHTML=esc(first)+(rest.length?'\n<em>'+esc(rest.join('\n'))+'</em>':'')
   hero.querySelector('.intro p').textContent=slide.text
-  hero.querySelector('.hero-art').style.backgroundImage=slide.image?'url("'+slide.image+'")':'none'
+  const bg=art[frame++%2]
+  bg.style.backgroundImage=slide.image?'url("'+slide.image+'")':'none'
+  art.forEach(el=>el.classList.toggle('is-current',el===bg))
   hero.querySelectorAll('.dot').forEach((b,i)=>b.setAttribute('aria-current',i===index?'true':'false'))
  }
- hero.querySelector('.hero-controls').innerHTML=slides.length>1?slides.map((_,i)=>'<button class="dot" aria-label="Show slide '+(i+1)+'"></button>').join('')+'<button class="carousel-pause">'+(paused?'Play':'Pause')+'</button>':''
+ hero.querySelector('.hero-controls').innerHTML=slides.length>1?slides.map((_,i)=>'<button class="dot" aria-label="Show slide '+(i+1)+'"></button>').join(''):''
  hero.querySelectorAll('.dot').forEach((b,i)=>b.onclick=()=>{index=i;showSlide()})
- const pause=hero.querySelector('.carousel-pause')
- if(pause)pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Play':'Pause'}
- hero.onmouseenter=()=>{hovered=true};hero.onmouseleave=()=>{hovered=false}
- hero.onfocusin=()=>{focused=true};hero.onfocusout=e=>{focused=hero.contains(e.relatedTarget)}
- clearInterval(slideTimer);if(slides.length>1)slideTimer=setInterval(()=>{if(!paused&&!focused&&!hovered&&!document.hidden){index=(index+1)%slides.length;showSlide()}},6500)
+ clearInterval(slideTimer)
+ if(slides.length>1)slideTimer=setInterval(()=>{if(!document.hidden&&!reducedMotion.matches){index=(index+1)%slides.length;showSlide()}},5200)
  showSlide()
  let filter='All styles',search=''
  const filters=main.querySelector('.filters')
@@ -148,7 +154,7 @@ function home(){
   const list=products.filter(p=>(filter==='All styles'||p.category===filter)&&terms.every(word=>(p.name+' '+p.fabric+' '+p.category+' '+p.colors.join(' ')+' '+p.gsm).toLowerCase().includes(word)))
   const cards=main.querySelector('#cards')
   cards.innerHTML=list.length?list.map(p=>{
-   const photo=p.front||(p.sample&&['style-1','style-3','style-4','style-11'].includes(p.id)?samplePhotos[p.shape]:'')
+   const photo=p.front||stockPhoto(p)
    return '<article class="card"><a class="photo" href="/product/'+esc(p.id)+'" aria-label="View '+esc(p.name)+'">'+(photo?'<img loading="lazy" alt="'+esc(p.name)+'" src="'+esc(photo)+'">':canvas(esc(p.name)))+'</a><div class="details"><a href="/product/'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3></a><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM</p><div class="row">'+p.colors.slice(0,5).map(c=>'<span class="swatch" title="'+esc(c)+'" style="background:'+safeColor(c)+'"></span>').join('')+'</div><div class="row"><a class="help" href="/product/'+esc(p.id)+'#sizes">Size chart</a><a class="button small" href="/studio?product='+esc(p.id)+'">Customize</a></div></div></article>'
   }).join(''):'<p>No styles match your search.</p>'
   cards.querySelectorAll('.card').forEach((card,i)=>paint(card.querySelector('canvas'),list[i],list[i].colors[0]))
@@ -197,14 +203,32 @@ async function readArtwork(file){
  if(file.size>950000)throw new Error('Use an image under 950 KB.')
  return new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(file)})
 }
+function templateArtwork(layout,fill){
+ const c=document.createElement('canvas');c.width=1024;c.height=1024
+ const ctx=c.getContext('2d');ctx.fillStyle=fill;ctx.strokeStyle=fill;ctx.lineWidth=22
+ if(layout==='Club badge'){
+  ctx.beginPath();ctx.moveTo(240,240);ctx.lineTo(512,168);ctx.lineTo(784,240);ctx.lineTo(746,540);ctx.quadraticCurveTo(708,767,512,855);ctx.quadraticCurveTo(316,767,278,540);ctx.closePath();ctx.stroke()
+  ctx.beginPath();ctx.moveTo(347,473);ctx.lineTo(512,322);ctx.lineTo(677,473);ctx.lineTo(512,645);ctx.closePath();ctx.stroke()
+  ctx.beginPath();ctx.arc(512,480,40,0,Math.PI*2);ctx.fill()
+ }else if(layout==='Team jersey'){
+  for(let i=0;i<3;i++){
+   const x=220+i*120
+   ctx.beginPath();ctx.moveTo(x,730);ctx.lineTo(x+335,275);ctx.lineTo(x+385,275);ctx.lineTo(x+50,730);ctx.closePath();ctx.fill()
+  }
+  ctx.fillRect(240,775,548,15)
+ }else return null
+ return {kind:'image',src:c.toDataURL('image/png'),x:150,y:142,width:105,height:105,rotation:0}
+}
 function templateModal(){
  modalOpen('Start with a template','<form class="stack"><label>Layout<select name="layout">'+options(['Centered graphic','Left-chest logo','Event back print','Club badge','Team jersey'],new URLSearchParams(location.search).get('template'))+'</select></label><label>Event or brand name<input name="title" required maxlength="80"></label><label>Secondary text<input name="sub" maxlength="80"></label><label>Text colour<input name="colour" type="color" value="#ffffff"></label><button class="button">Add editable layout</button></form>')
  modal.querySelector('form').onsubmit=e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),l=current()
   const target=d.layout==='Event back print'?'back':'front'
   const small=d.layout==='Left-chest logo'
-  l.design[target].push(textLayer(d.title,{x:small?116:150,y:small?103:125,width:small?59:130,height:small?14:28,fill:d.colour}))
-  if(d.sub)l.design[target].push(textLayer(d.sub,{x:small?116:150,y:small?120:153,width:small?56:118,height:small?10:16,fill:d.colour}))
+  const original=templateArtwork(d.layout,d.colour)
+  if(original)l.design[target].push(original)
+  l.design[target].push(textLayer(d.title,{x:small?116:150,y:small?103:original?194:125,width:small?59:130,height:small?14:original?16:28,fill:d.colour}))
+  if(d.sub)l.design[target].push(textLayer(d.sub,{x:small?116:150,y:small?120:original?213:153,width:small?56:118,height:small?10:16,fill:d.colour}))
   side=target;selected=l.design[target].length-1;modal.close();persist();studio()
  }
 }
@@ -222,6 +246,7 @@ function csvRows(source){
  return rows.filter(r=>r.some(Boolean))
 }
 function studio(){
+ document.body.classList.add('studio-page')
  if(!products.length)return missing('No apparel is available')
  if(!draft.lines.length){draft.lines=[makeLine(products[0])];active=0}
  const l=current(),p=editProduct()
@@ -473,7 +498,8 @@ async function customerOrder(body,id){
 const field=(name,label,type='text',value='',extra='')=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>'
 const check=(name,label,value)=>'<label style="display:flex;align-items:center"><input type="checkbox" name="'+name+'" '+(value?'checked':'')+'>'+esc(label)+'</label>'
 const submit=label=>'<button class="button">'+esc(label)+'</button>'
-const ownerPanels=['Overview','Enquiries & orders','Catalogue','Settings']
+const ownerPanels=['Overview','Orders','Catalogue','Settings','Finance & reports']
+const ownerIcons=['◫','▤','▧','◉','▥']
 let adminTab=0
 async function admin(){
  if(user?.role!=='owner'){
@@ -482,17 +508,19 @@ async function admin(){
   return
  }
  const result=await api('admin')
- main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">Private workspace</div><h1>'+esc(settings.name)+' Admin.</h1></div><div class="admin-layout"><aside aria-label="Admin sections">'+ownerPanels.map((name,i)=>'<button class="button '+(i===adminTab?'':'secondary')+'" data-admin-tab="'+i+'">'+name+'</button>').join('')+'<button class="button secondary" id="admin-logout">Sign out</button></aside><div class="stack" id="admin-body"></div></div></section>'
- main.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{adminTab=Number(b.dataset.adminTab);admin().catch(e=>notice(e.message))})
- main.querySelector('#admin-logout').onclick=guard(async()=>{await api('auth/logout',{});user=null;admin()})
+ document.body.classList.add('owner-page')
+ main.innerHTML='<section class="owner-shell"><aside class="owner-sidebar"><a class="owner-logo" href="/admin"><span>✳</span>'+esc(settings.name)+'</a><p class="owner-sidebar-label">OWNER WORKSPACE</p><nav aria-label="Owner navigation">'+ownerPanels.map((name,i)=>'<button type="button" data-admin-tab="'+i+'" aria-current="'+(i===adminTab?'page':'false')+'"><span aria-hidden="true">'+ownerIcons[i]+'</span>'+name+'</button>').join('')+'</nav><div class="owner-sidebar-bottom"><a href="/" target="_blank" rel="noopener">View storefront</a><button type="button" id="admin-logout">Sign out</button></div></aside><div class="owner-content"><div class="owner-toolbar"><span>'+esc(ownerPanels[adminTab])+'</span><span class="owner-chip">Owner access</span></div><div class="stack" id="admin-body"></div></div></section>'
+ main.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{const tab=Number(b.dataset.adminTab);if(path[1]==='order'&&tab===0){location.href='/admin';return}adminTab=tab;admin().catch(e=>notice(e.message))})
+ main.querySelector('#admin-logout').onclick=guard(async()=>{await api('auth/logout',{});user=null;document.body.classList.remove('owner-page');await admin()})
  const box=main.querySelector('#admin-body')
  if(path[1]==='order'&&path[2]&&adminTab===0)return adminOrder(box,path[2])
  if(adminTab===3)return adminSettings(box,result.settings,result.themes)
  if(adminTab===2)return adminCatalogue(box,result.products)
  const list=result.orders.sort((a,b)=>b.date.localeCompare(a.date))
- const stats=adminTab===0?'<div class="columns triple">'+[['Open enquiries',list.filter(o=>['New enquiry','Quote sent'].includes(o.status)).length],['In production',list.filter(o=>o.status==='In production').length],['Delivered',list.filter(o=>o.status==='Delivered').length]].map(([label,n])=>'<div class="panel"><p>'+label+'</p><strong class="stat">'+n+'</strong></div>').join('')+'</div>':''
- const action=o=>o.status==='New enquiry'?'Prepare quote':o.changes.some(c=>c.state==='Pending')?'Review requested change':o.proofs.length&&!o.proofs.at(-1).approvedAt?'Awaiting artwork approval':o.status==='In production'?'Check QC and dispatch':o.followup&&o.followup<=new Date().toISOString().slice(0,10)?'Follow up':''
- box.innerHTML=stats+'<div class="panel stack"><h3>'+(adminTab===0?'Needs attention':'Enquiries & orders')+'</h3>'+(list.length?list.filter(o=>adminTab===1||action(o)).map(o=>'<a class="panel" href="/admin/order/'+esc(o.id)+'"><h3>'+esc(o.ref)+' · '+esc(o.name)+'</h3><p>'+o.quantity+' pieces · '+esc(o.status)+' · Required '+date(o.deadline)+'</p>'+(action(o)?'<p class="warn">'+esc(action(o))+'</p>':'')+'</a>').join(''):'<p>Saved enquiries will appear here.</p>')+'</div>'+(adminTab===0?'<div class="panel stack"><h3>Production calendar</h3>'+list.filter(o=>o.productionDate).sort((a,b)=>a.productionDate.localeCompare(b.productionDate)).map(o=>'<a href="/admin/order/'+esc(o.id)+'">'+date(o.productionDate)+' · '+esc(o.ref)+' · '+esc(o.vendors.at(-1)?.name||'Vendor pending')+'</a>').join('')+(list.some(o=>o.productionDate)?'':'<p>No production dates scheduled.</p>')+'</div>':'')
+ const helpers={esc,queue:()=>{adminTab=1;admin().catch(e=>notice(e.message))},exportRows:(name,rows)=>blobDownload(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),name)}
+ if(adminTab===1)return ownerQueue(box,list,helpers)
+ if(adminTab===4)return ownerReports(box,list,helpers)
+ ownerOverview(box,list,helpers)
 }
 function adminSettings(box,s,presets){
  const slides=clone(s.slides)
@@ -525,9 +553,21 @@ function adminSettings(box,s,presets){
  })
 }
 function adminCatalogue(box,items){
- box.innerHTML='<div class="panel stack"><div class="row"><h3>Apparel catalogue</h3><button class="button small" id="new-product">Add apparel</button></div><div class="table-scroll"><table><thead><tr><th>Style</th><th>Category</th><th>Visibility</th><th></th></tr></thead><tbody>'+items.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category)+'</td><td>'+(p.published?'Published':'Hidden')+'</td><td><button class="button secondary small" data-edit="'+esc(p.id)+'">Edit</button></td></tr>').join('')+'</tbody></table></div></div>'
+ box.innerHTML='<div class="owner-heading"><div><h2>Apparel catalogue</h2><p>Manage product visibility, size charts, mockups and bulk rate tiers.</p></div><button class="button" id="new-product">Add apparel</button></div><div class="panel stack"><div class="columns triple"><label>Find a style<input id="catalogue-search" type="search" placeholder="Style, fabric or category"></label><label>Category<select id="catalogue-category">'+options(['All categories',...new Set(items.map(p=>p.category))])+'</select></label><label>Visibility<select id="catalogue-visibility">'+options(['All products','Published','Hidden'])+'</select></label></div><p id="catalogue-count" class="help"></p><div class="table-scroll" id="catalogue-table"></div></div>'
  box.querySelector('#new-product').onclick=()=>editItem()
- box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editItem(items.find(p=>p.id===b.dataset.edit)))
+ function draw(){
+  const search=box.querySelector('#catalogue-search').value.toLowerCase().trim()
+  const category=box.querySelector('#catalogue-category').value
+  const visibility=box.querySelector('#catalogue-visibility').value
+  const list=items.filter(p=>(!search||[p.name,p.category,p.fabric].some(v=>String(v||'').toLowerCase().includes(search)))&&(category==='All categories'||p.category===category)&&(visibility==='All products'||p.published===(visibility==='Published')))
+  box.querySelector('#catalogue-count').textContent=list.length+' of '+items.length+' styles'
+  const table=box.querySelector('#catalogue-table')
+  table.innerHTML=list.length?'<table><thead><tr><th>Style</th><th>Category</th><th>Sizes</th><th>Tier entry</th><th>Visibility</th><th>Actions</th></tr></thead><tbody>'+list.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong><br><span class="help">'+esc(p.fabric)+'</span></td><td>'+esc(p.category)+'</td><td>'+p.sizes.length+'</td><td>'+p.tiers[0][0]+'+ · '+money(p.tiers[0][1])+'</td><td><span class="owner-chip">'+(p.published?'Published':'Hidden')+'</span></td><td><div class="row"><button class="button secondary small" data-edit="'+esc(p.id)+'">Edit</button><button class="button secondary small" data-copy="'+esc(p.id)+'">Duplicate</button></div></td></tr>').join('')+'</tbody></table>':'<p class="owner-empty">No apparel matches these filters.</p>'
+  table.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editItem(items.find(p=>p.id===b.dataset.edit)))
+  table.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const source=items.find(p=>p.id===b.dataset.copy);editItem({...source,id:undefined,name:source.name+' copy',published:false})})
+ }
+ box.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',draw))
+ draw()
  function editItem(p={name:'',category:'T-shirts',fabric:'',gsm:180,shape:'tee',colors:['black'],sizes:['S','M','L'],unit:'cm',chart:[],tiers:[[25,249],[100,189]],surcharges:{},printFee:0,published:false,area:placement}){
   let front=p.front||'',back=p.back||''
   modalOpen(p.id?'Edit apparel':'Add apparel','<form class="stack"><div class="columns">'+field('name','Name','text',p.name,'required')+field('category','Category','text',p.category,'required')+field('fabric','Fabric','text',p.fabric)+field('gsm','GSM','number',p.gsm,'min="0"')+'</div><label>Mockup silhouette<select name="shape">'+options(['tee','vneck','polo','oversized','long','raglan','tank','jersey','hoodie','zip','pocket','henley','crop','fitted','longpolo','halfzip','sleevehood','waffle'],p.shape)+'</select></label><div class="columns">'+field('front','Front image','file','', 'accept="image/png,image/jpeg,image/webp"')+field('back','Back image','file','', 'accept="image/png,image/jpeg,image/webp"')+'</div><div class="columns">'+check('clearFront','Use front silhouette',false)+check('clearBack','Use back silhouette',false)+'</div>'+field('colors','Colours, comma separated (names or hex values)','text',p.colors.join(', '),'required')+field('sizes','Sizes or age bands, comma separated','text',p.sizes.join(', '),'required')+'<label>Size chart unit<select name="unit">'+options(['cm','in'],p.unit)+'</select></label><label>Size chart (one row per line: size, chest, length)<textarea name="chart">'+esc(p.chart.map(x=>[x.size,x.chest,x.length].join(', ')).join('\n'))+'</textarea></label><label>Price tiers (one per line: minimum quantity, per-piece rate)<textarea name="tiers" required>'+esc(p.tiers.map(t=>t.join(', ')).join('\n'))+'</textarea></label><label>Colour surcharges (one per line: colour, amount)<textarea name="surcharges">'+esc(Object.entries(p.surcharges||{}).map(r=>r.join(', ')).join('\n'))+'</textarea></label>'+field('printFee','Per-piece print charge','number',p.printFee,'min="0" step=".01"')+'<h3>Printable area</h3><div class="columns triple">'+Object.entries({x:'Left',y:'Top',w:'Width',h:'Height',cm:'Actual width (cm)'}).map(([key,name])=>field('area_'+key,name,'number',(p.area||placement)[key],'min="0" required')).join('')+'</div>'+check('sample','Illustrative catalogue entry',p.sample)+check('published','Show on the website',p.published)+submit('Save apparel')+'</form>')
@@ -584,13 +624,13 @@ function rack(){
  const preferred=['style-1','style-25','style-3','style-4','style-9','style-11']
  const styles=[...preferred.map(id=>products.find(p=>p.id===id)).filter(Boolean),...products.filter(p=>!preferred.includes(p.id))].slice(0,6)
  if(!styles.length)return
- section.innerHTML='<div class="section-head"><div><div class="eyebrow">The apparel rack</div><h2>Find your fit.</h2><p>Select a garment to take a closer look.</p></div></div><div class="rack-shell"><div class="rack-stage"><div class="rack-back"></div><div class="rack-floor"></div><div class="rack-left"></div><div class="rack-right"></div><div class="rack-rail"></div><div class="rack-garments">'+styles.map((p,i)=>'<button class="rack-garment" style="--i:'+i+'" aria-pressed="'+(i===0)+'" aria-label="'+esc(p.name)+'"><span class="hanger" aria-hidden="true"></span>'+canvas('')+'</button>').join('')+'</div></div><div class="rack-details" aria-live="polite"></div></div>'
+ section.innerHTML='<div class="section-head"><div><div class="eyebrow">The apparel rack</div><h2>Find your fit.</h2><p>Select a garment to take a closer look.</p></div></div><div class="rack-shell"><div class="rack-stage"><div class="rack-back"></div><div class="rack-rail"></div><div class="rack-garments">'+styles.map((p,i)=>'<button class="rack-garment" style="--i:'+i+'" aria-pressed="'+(i===0)+'" aria-label="'+esc(p.name)+'"><span class="hanger" aria-hidden="true"></span>'+(p.front||rackPhoto(p)?'<img src="'+esc(p.front||rackPhoto(p))+'" alt="">':canvas(''))+'</button>' ).join('')+'</div></div><div class="rack-details" aria-live="polite"></div></div>'
  main.querySelector('#catalogue').before(section)
  const garments=section.querySelectorAll('.rack-garment'),details=section.querySelector('.rack-details')
  function focus(i){
   const p=styles[i]
   garments.forEach((item,j)=>item.setAttribute('aria-pressed',i===j?'true':'false'))
-  details.innerHTML='<div><h3>'+esc(p.name)+'</h3><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM</p></div><div class="row"><a class="button secondary small" href="/product/'+esc(p.id)+'">View style</a><a class="button small" href="/studio?product='+esc(p.id)+'">Customize</a></div>'
+  details.innerHTML='<div class="rack-product"><div><h3>'+esc(p.name)+'</h3><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM</p></div></div><div class="row"><a class="button secondary small" href="/product/'+esc(p.id)+'">View style</a><a class="button small" href="/studio?product='+esc(p.id)+'">Customize</a></div>'
  }
  garments.forEach((item,i)=>{paint(item.querySelector('canvas'),styles[i],styles[i].colors[0]);item.onclick=()=>focus(i)})
  focus(0)

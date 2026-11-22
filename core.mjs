@@ -2,8 +2,8 @@ import {seedProducts,quote} from './public/data.js'
 const encoder=new TextEncoder()
 export const defaults={name:'PrintHub',logo:'',theme:'Foundry',announcement:'Bulk custom apparel for teams, events & brands',announcementOn:true,whatsapp:'',slides:[
  {title:'Your design.\nOur craft.',text:'Design custom tees, hoodies and jerseys for your team. Preview every detail, mix sizes and colours, and get one quote for the whole order.',image:'/images/hero.webp'},
- {title:'Built for\nyour team.',text:'Collect sizes, names and numbers in one place and see the finished look before you order.',image:'/images/product-1.webp'},
- {title:'Make it\nyour own.',text:'Upload a logo, start with a template and create a design that looks like your team.',image:'/images/product-3.webp'}
+ {title:'Built for\nyour team.',text:'Collect sizes, names and numbers in one place and see the finished look before you order.',image:'/images/hero-waffle.webp'},
+ {title:'Make it\nyour own.',text:'Upload a logo, start with a template and create a design that looks like your team.',image:'/images/hero-team.webp'}
 ]}
 export const themes=['Foundry','Light','Midnight','Ocean','Forest','Lavender','Cherry','Sand','Electric','Monochrome']
 const statuses=['New enquiry','Quote sent','Order confirmed','In production','Dispatched','Delivered']
