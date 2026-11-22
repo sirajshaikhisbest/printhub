@@ -619,21 +619,51 @@ async function adminOrder(box,id){
  })
 }
 function rack(){
- const section=document.createElement('section')
- section.className='rack-section wrap section'
  const preferred=['style-1','style-25','style-3','style-4','style-9','style-11']
  const styles=[...preferred.map(id=>products.find(p=>p.id===id)).filter(Boolean),...products.filter(p=>!preferred.includes(p.id))].slice(0,6)
  if(!styles.length)return
- section.innerHTML='<div class="section-head"><div><div class="eyebrow">The apparel rack</div><h2>Find your fit.</h2><p>Select a garment to take a closer look.</p></div></div><div class="rack-shell"><div class="rack-stage"><div class="rack-back"></div><div class="rack-rail"></div><div class="rack-garments">'+styles.map((p,i)=>'<button class="rack-garment" style="--i:'+i+'" aria-pressed="'+(i===0)+'" aria-label="'+esc(p.name)+'"><span class="hanger" aria-hidden="true"></span>'+(p.front||rackPhoto(p)?'<img src="'+esc(p.front||rackPhoto(p))+'" alt="">':canvas(''))+'</button>' ).join('')+'</div></div><div class="rack-details" aria-live="polite"></div></div>'
- main.querySelector('#catalogue').before(section)
- const garments=section.querySelectorAll('.rack-garment'),details=section.querySelector('.rack-details')
- function focus(i){
-  const p=styles[i]
-  garments.forEach((item,j)=>item.setAttribute('aria-pressed',i===j?'true':'false'))
-  details.innerHTML='<div class="rack-product"><div><h3>'+esc(p.name)+'</h3><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM</p></div></div><div class="row"><a class="button secondary small" href="/product/'+esc(p.id)+'">View style</a><a class="button small" href="/studio?product='+esc(p.id)+'">Customize</a></div>'
+ const section=document.createElement('section')
+ section.className='showroom';section.setAttribute('aria-labelledby','showroom-title')
+ section.innerHTML='<div class="showroom-lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="showroom-sign"><h1 id="showroom-title">'+esc(settings.name)+'</h1><p>Custom apparel showroom</p></div><div class="showroom-scroll" tabindex="0" aria-label="Browse garments"><div class="showroom-track"><div class="showroom-rail" aria-hidden="true"></div>'+styles.map((p,i)=>'<button class="showroom-garment" data-garment="'+i+'" aria-pressed="false" aria-label="View '+esc(p.name)+'"><span class="showroom-hook" aria-hidden="true"></span>'+(p.front||rackPhoto(p)?'<img src="'+esc(p.front||rackPhoto(p))+'" alt="">':canvas(''))+'<span class="showroom-label">'+esc(p.name)+'</span></button>').join('')+'</div></div><div class="showroom-bar"><div class="showroom-instructions"><strong>Explore the rack</strong><span>Choose a garment to see the details.</span></div><div class="row showroom-nav"><button type="button" class="button secondary small" data-step="-1" aria-label="Previous garment">‹</button><button type="button" class="button secondary small" data-step="1" aria-label="Next garment">›</button></div><a class="button secondary small" href="#catalogue">Browse all apparel</a></div><div class="showroom-inspector" hidden></div>'
+ main.prepend(section)
+ const garments=[...section.querySelectorAll('[data-garment]')]
+ const inspector=section.querySelector('.showroom-inspector')
+ const strip=section.querySelector('.showroom-scroll')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let selected=-1
+ function select(index){
+  const product=styles[index],garment=garments[index]
+  selected=index
+  section.classList.add('has-selection')
+  garments.forEach((item,i)=>item.setAttribute('aria-pressed',String(i===index)))
+  const left=garment.offsetLeft-(strip.clientWidth-garment.offsetWidth)/2
+  strip.scrollTo({left,behavior:reduced.matches?'instant':'smooth'})
+  inspector.hidden=false
+  inspector.innerHTML='<div><p class="showroom-inspector-type">'+esc(product.category)+'</p><h2>'+esc(product.name)+'</h2><p>'+esc(product.fabric)+' · '+esc(product.gsm)+' GSM</p><div class="row">'+product.colors.slice(0,5).map(c=>'<span class="swatch" title="'+esc(c)+'" style="background:'+safeColor(c)+'"></span>').join('')+'</div></div><div class="stack"><a class="button" href="/studio?product='+encodeURIComponent(product.id)+'">Customize</a><a class="button secondary" href="/product/'+encodeURIComponent(product.id)+'">Product details</a></div><button type="button" class="showroom-close" aria-label="Close garment details">×</button>'
+  inspector.querySelector('button').onclick=()=>clear(true)
  }
- garments.forEach((item,i)=>{paint(item.querySelector('canvas'),styles[i],styles[i].colors[0]);item.onclick=()=>focus(i)})
- focus(0)
+ function clear(restore){
+  const previous=selected
+  selected=-1;inspector.hidden=true;section.classList.remove('has-selection')
+  garments.forEach(item=>item.setAttribute('aria-pressed','false'))
+  if(restore&&previous>=0)garments[previous].focus({preventScroll:true})
+ }
+ garments.forEach((item,i)=>{
+  paint(item.querySelector('canvas'),styles[i],styles[i].colors[0])
+  item.onclick=()=>selected===i?clear(false):select(i)
+ })
+ section.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{
+  const step=Number(button.dataset.step)
+  select(selected<0?(step>0?0:styles.length-1):(selected+step+styles.length)%styles.length)
+ })
+ section.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&selected>=0){event.preventDefault();clear(true)}
+  if((event.key==='ArrowLeft'||event.key==='ArrowRight')&&(event.target===strip||garments.includes(event.target))){
+   event.preventDefault()
+   const next=selected<0?0:(selected+(event.key==='ArrowLeft'?-1:1)+styles.length)%styles.length
+   select(next);garments[next].focus({preventScroll:true})
+  }
+ })
 }
 async function start(){
  const data=await api('catalogue');products=data.products;settings=data.settings;user=data.user;setBrand()

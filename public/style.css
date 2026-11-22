@@ -239,3 +239,52 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
 .studio-page .stage{background:radial-gradient(ellipse at 52% 40%,#f8f6ef 0,#e8e5db 48%,#d4cfc3 100%);min-height:390px}
 .studio-page #price{border-left:3px solid var(--accent);padding:9px 13px;background:var(--raised)}
 @media(max-width:650px){.studio-page .studio-layout>.panel{position:static;padding:12px}.studio-page .stage{min-height:250px}}
+
+/* Walk-in apparel showroom */
+.showroom{position:relative;isolation:isolate;min-height:calc(100svh - 112px);display:grid;grid-template-rows:auto 1fr auto;padding:clamp(23px,5vh,66px) 0 20px;overflow:hidden;background:#312923 url('/images/rack-room.webp') center 50%/cover;color:#f8f1e8}
+.showroom:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#140f0c 0%,transparent 34%,transparent 75%,#120e0bd6 100%);pointer-events:none}
+.showroom-sign{align-self:start;text-align:center;z-index:1}
+.showroom-sign h1{text-transform:uppercase;font:700 clamp(2.8rem,6.8vw,7.5rem)/.94 'Barlow Condensed',Impact,sans-serif;letter-spacing:.105em;padding-left:.105em;text-shadow:0 5px 24px #0009}
+.showroom-sign p{margin-top:10px;font-size:.76rem;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:#e0d2c3}
+.showroom-lights{position:absolute;top:0;left:7%;right:7%;display:flex;justify-content:space-around;pointer-events:none;z-index:-1}
+.showroom-lights i{width:13px;height:9px;background:#ffe4b4;border-radius:0 0 5px 5px;box-shadow:0 10px 70px 22px #f9ca8e40}
+.showroom-scroll{align-self:center;width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#ab947870 #211a16;overscroll-behavior-inline:contain;scroll-snap-type:x proximity}
+.showroom-track{position:relative;perspective:950px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(135px,1fr);align-items:start;width:min(1390px,100%);min-width:850px;margin:auto;padding:37px 5% 42px;gap:0}
+.showroom-rail{position:absolute;height:clamp(6px,.7vw,10px);top:34px;left:3%;right:3%;border-radius:20px;background:linear-gradient(#9b8e7e,#494038 30%,#191310 85%);box-shadow:0 8px 12px #0f0b08ad}
+.showroom-garment{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:10px;height:clamp(190px,34vw,390px);width:100%;padding:4px 0 0;border:0;background:none;color:#fff5e6;cursor:pointer;scroll-snap-align:center;transform:rotateY(-10deg);transform-origin:center top;transition:transform .48s cubic-bezier(.2,.65,.3,1),opacity .28s;filter:drop-shadow(5px 14px 12px #100b08a0)}
+.showroom-garment img,.showroom-garment canvas{width:100%;height:100%;min-height:0;object-fit:contain;object-position:50% 0}
+.showroom-hook{position:absolute;top:-6px;left:calc(50% - 4px);width:8px;height:15px;border:2px solid #bbab90;border-bottom:0;border-radius:6px 6px 0 0;z-index:-1}
+.showroom-label{max-width:100%;padding:3px 6px;background:#1a130f9c;border-radius:3px;font-size:.76rem;font-weight:700;text-align:center}
+.showroom-garment:hover,.showroom-garment:focus-visible{transform:translateZ(42px) rotateY(0deg)}
+.showroom-garment[aria-pressed=true]{transform:translateZ(112px) rotateY(0deg) translateY(7px);z-index:2}
+.showroom.has-selection .showroom-garment[aria-pressed=false]{opacity:.53}
+.showroom-bar{align-self:end;width:min(92%,1280px);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.showroom-instructions{display:grid;gap:2px}
+.showroom-instructions span{font-size:.83rem;color:#ddcdbf}
+.showroom .button.secondary{color:#fcf4e8;border-color:#b7a38b66;background:#231a14b7}
+.showroom .button.secondary:hover{background:#463326}
+.showroom-nav button{font-size:1.25rem;min-width:41px}
+.showroom-inspector{position:absolute;bottom:76px;right:4%;width:min(560px,92%);z-index:4;display:grid;grid-template-columns:1fr auto;align-items:end;gap:14px;padding:20px 52px 20px 21px;background:#1f1914f2;border:1px solid #9d846c78;border-radius:8px;box-shadow:0 16px 50px #0008}
+.showroom-inspector[hidden]{display:none}
+.showroom-inspector h2{font-size:clamp(1.5rem,3vw,2.7rem);margin:6px 0}
+.showroom-inspector p{color:#dfd1c2}
+.showroom-inspector-type{font-size:.7rem;letter-spacing:.095em;text-transform:uppercase}
+.showroom-inspector .row{margin-top:10px}
+.showroom-close{position:absolute;right:9px;top:5px;background:none;border:0;padding:5px 9px;color:#f5e6d4;font-size:1.45rem}
+.storefront .showroom+.hero{min-height:clamp(450px,48vw,650px)}
+.storefront .showroom+.hero h1{font-size:clamp(3.4rem,7.1vw,8rem)}
+@media(max-width:650px){
+ .showroom{min-height:calc(100svh - 135px);padding-top:32px}
+ .showroom-track{grid-auto-columns:122px;width:max-content;min-width:0;padding-inline:25px;padding-bottom:26px}
+ .showroom-rail{left:12px;right:12px}
+ .showroom-garment{height:225px}
+ .showroom-inspector{bottom:78px;padding:11px 27px 11px 11px}
+ .showroom-inspector .button{min-height:34px;font-size:.78rem;padding:5px}
+ .showroom-inspector .stack{gap:5px}
+ .showroom-instructions span{display:none}
+ .showroom-bar{gap:5px}
+ .showroom-bar>.button{font-size:.74rem;padding:4px 6px}
+ .showroom-nav{gap:3px}
+ .showroom-nav button{min-width:30px;padding:4px}
+}
+@media(prefers-reduced-motion:reduce){.showroom-garment{transition:none}}
