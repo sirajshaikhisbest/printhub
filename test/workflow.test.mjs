@@ -114,3 +114,19 @@ test('an unfinished draft preserves quote form fields but is not a valid enquiry
  assert.deepEqual((await call('draft',undefined,buyer.session)).draft.form,form)
  assert.equal((await call('orders',{id:crypto.randomUUID(),lines,...form},buyer.session)).status,400)
 })
+
+test('studio history restores independent snapshots, supports redo and resets a changed branch',async()=>{
+ const {createHistory}=await import('../public/studio-history.js')
+ const history=createHistory(2)
+ const design={text:'first'}
+ history.push(design)
+ design.text='second'
+ assert.deepEqual(history.undo(design),{text:'first'})
+ assert.equal(history.canRedo,true)
+ assert.deepEqual(history.redo({text:'first'}),{text:'second'})
+ history.undo(design)
+ history.push({text:'third'})
+ assert.equal(history.canRedo,false)
+ history.clear()
+ assert.equal(history.undo(design),null)
+})

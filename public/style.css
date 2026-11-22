@@ -288,3 +288,25 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
  .showroom-nav button{min-width:30px;padding:4px}
 }
 @media(prefers-reduced-motion:reduce){.showroom-garment{transition:none}}
+
+.compare-table{min-width:440px}
+.compare-table th:first-child{width:24%;white-space:nowrap}
+.compare-table th,.compare-table td{vertical-align:top}
+.compare-table thead td{font-weight:800}
+.compare-table img{width:100%;max-width:140px;aspect-ratio:1.15;object-fit:contain;background:#e9e4d9;border-radius:5px;margin-bottom:7px}
+.studio-edit-bar{padding-bottom:10px;border-bottom:1px solid var(--border)}
+.layer-commands{margin-top:12px}
+.production-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;align-items:start;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x proximity}
+.production-lane{min-height:240px;border-radius:9px;border:1px solid var(--border);background:#e6eae1;padding:12px;display:grid;gap:8px;align-content:start;scroll-snap-align:start}
+.production-lane.is-drop-target{border-color:#4b751c;background:#def0cf}
+.production-lane h3{display:flex;justify-content:space-between;align-items:center;font-size:.88rem;font-weight:800}
+.production-lane h3 span{padding:2px 7px;border-radius:20px;background:#d6dfd0;color:#476048;font-size:.74rem}
+.production-lane .owner-empty{padding:9px 0;background:none}
+.production-card{padding:10px;border-radius:7px;border:1px solid #dce4d7;background:#fff;display:grid;gap:9px;cursor:grab}
+.production-card a{display:grid}
+.production-card a span,.production-card-meta{color:var(--muted);font-size:.8rem}
+.production-card-meta{display:flex;justify-content:space-between}
+.production-late{color:#a02129;font-weight:800}
+.production-checks{display:flex;flex-wrap:wrap;gap:4px}
+.production-checks span{border-radius:4px;background:#edf2e9;padding:2px 4px;font-size:.69rem;color:#3b573b}
+.production-card select{padding:5px 7px;font-size:.83rem}

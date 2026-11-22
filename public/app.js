@@ -1,4 +1,5 @@
-import {ownerOverview,ownerQueue,ownerReports} from './owner-tools.js'
+import {createHistory} from './studio-history.js'
+import {ownerOverview,ownerQueue,ownerReports,ownerBoard} from './owner-tools.js'
 import {palette,categories,quote} from './data.js'
 import {quotePdf,zip,imageFile,csv} from './exports.js'
 const main=document.querySelector('main'), modal=document.querySelector('#modal')
@@ -26,6 +27,23 @@ let products=[],settings={},user=null,toastTimer,slideTimer
 let draft=read('ph-draft',{id:crypto.randomUUID(),lines:[],form:{}})
 let active=0,side='front',selected=-1
 const path=location.pathname.split('/').filter(Boolean)
+const history=createHistory()
+const snapshot=()=>({lines:draft.lines,active,side,selected})
+function checkpoint(){
+ history.push(snapshot())
+ refreshHistory()
+}
+function refreshHistory(){
+ const undo=main.querySelector('#studio-undo'),redo=main.querySelector('#studio-redo')
+ if(undo)undo.disabled=!history.canUndo
+ if(redo)redo.disabled=!history.canRedo
+}
+function travel(direction){
+ const state=history[direction](snapshot())
+ if(!state)return
+ draft.lines=state.lines;active=state.active;side=state.side;selected=state.selected
+ persist();studio()
+}
 const editProduct=()=>products.find(p=>p.id===draft.lines[active]?.product)||products[0]
 const current=()=>draft.lines[active]
 function notice(message){
@@ -133,7 +151,7 @@ function home(){
  document.body.classList.add('storefront')
  const starterImages={'/images/product-1.webp':'/images/hero-waffle.webp','/images/product-3.webp':'/images/hero-team.webp'}
  const slides=(settings.slides||[]).map(slide=>({...slide,image:starterImages[slide.image]||slide.image}))
- main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="hero-art"></div><div class="intro"><div class="eyebrow"><span></span> Custom apparel, built for bulk</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Find the right fit for your team. Final specifications and availability are confirmed with your quote.</p></div><button class="button secondary" id="finder">Find a design</button></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
+ main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="hero-art"></div><div class="intro"><div class="eyebrow"><span></span> Custom apparel, built for bulk</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Find the right fit for your team. Final specifications and availability are confirmed with your quote.</p></div><div class="row"><button class="button secondary" id="finder">Find a design</button><button class="button secondary" id="compare">Compare apparel</button></div></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
  let index=0,frame=0
  const hero=main.querySelector('.hero')
  const art=hero.querySelectorAll('.hero-art')
@@ -170,6 +188,7 @@ function home(){
  }
  filters.querySelectorAll('button').forEach(b=>b.onclick=()=>{filter=b.dataset.category;filters.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));renderCards()})
  filters.querySelector('input').oninput=e=>{search=e.target.value.trim();renderCards()}
+ main.querySelector('#compare').onclick=compareApparel
  main.querySelector('#finder').onclick=()=>{
   modalOpen('Find a design','<form class="stack" id="find-form"><label>Describe what you need<input name="query" required placeholder="Black oversized tee for a college fest"></label><button class="button">Search catalogue</button></form><div id="find-results"></div>')
   modal.querySelector('form').onsubmit=e=>{
@@ -182,6 +201,26 @@ function home(){
   }
  }
  renderCards()
+}
+function compareApparel(){
+ const key='ph-compare'
+ const saved=read(key,[])
+ const defaults=[...saved,...products.slice(0,2).map(p=>p.id)].filter((x,i,a)=>a.indexOf(x)===i&&products.some(p=>p.id===x)).slice(0,3)
+ modalOpen('Compare apparel','<div class="stack"><div class="columns triple">'+[0,1,2].map(i=>'<label>Style '+(i+1)+'<select class="compare-select"><option value="">Choose a style</option>'+products.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===defaults[i]?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>').join('')+'</div><label>Pieces per style<input id="compare-qty" type="number" min="1" max="100000" value="100"></label><div class="table-scroll" id="comparison"></div><p class="help">Bulk base rates shown before print and delivery charges.</p></div>')
+ function update(){
+  const ids=[...modal.querySelectorAll('.compare-select')].map(e=>e.value)
+  save(key,ids.filter(Boolean))
+  const items=ids.map(id=>products.find(p=>p.id===id)).filter(Boolean)
+  const qty=Math.max(1,Math.floor(Number(modal.querySelector('#compare-qty').value)||1))
+  const row=(label,get)=>'<tr><th scope="row">'+label+'</th>'+items.map(p=>'<td>'+get(p)+'</td>').join('')+'</tr>'
+  const table=modal.querySelector('#comparison')
+  if(!items.length){table.innerHTML='<p>Select apparel to compare.</p>';return}
+  table.innerHTML='<table class="compare-table"><thead>'+row('Apparel',p=>'<a href="/product/'+encodeURIComponent(p.id)+'">'+(p.front||stockPhoto(p)?'<img src="'+esc(p.front||stockPhoto(p))+'" alt="">':'')+esc(p.name)+'</a>')+'</thead><tbody>'+row('Fabric',p=>esc(p.fabric))+row('Weight',p=>esc(p.gsm)+' GSM')+row('Sizes',p=>esc(p.sizes.join(', ')))+row('Colours',p=>esc(p.colors.join(', ')))+row('Minimum',p=>p.tiers[0][0]+' pieces')+row('Rate at '+qty+' pieces',p=>{
+   const match=[...p.tiers].reverse().find(([min])=>qty>=min);return match?money(match[1])+' / piece':'Minimum not met'
+  })+row('',p=>'<a class="button small" href="/studio?product='+encodeURIComponent(p.id)+'">Customize</a>')+'</tbody></table>'
+ }
+ modal.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',update))
+ update()
 }
 function safeColor(c){return palette[c]||(/^#[a-f0-9]{6}$/i.test(c)?c:'#858579')}
 function productPage(){
@@ -236,6 +275,7 @@ function templateModal(){
  modalOpen('Start with a template','<form class="stack"><label>Layout<select name="layout">'+options(['Centered graphic','Left-chest logo','Event back print','Club badge','Team jersey'],new URLSearchParams(location.search).get('template'))+'</select></label><label>Event or brand name<input name="title" required maxlength="80"></label><label>Secondary text<input name="sub" maxlength="80"></label><label>Text colour<input name="colour" type="color" value="#ffffff"></label><button class="button">Add editable layout</button></form>')
  modal.querySelector('form').onsubmit=e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),l=current()
+  checkpoint()
   const target=d.layout==='Event back print'?'back':'front'
   const small=d.layout==='Left-chest logo'
   const original=templateArtwork(d.layout,d.colour)
@@ -265,7 +305,7 @@ function studio(){
  const l=current(),p=editProduct()
  if(!products.some(x=>x.id===l.product)){draft.lines[active]=makeLine(p);return studio()}
  const layers=l.design[side],selectedLayer=layers[selected]
- main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(settings.name)+' Studio</div><h1>Make it yours.</h1><p>Design front and back, then build your bulk size mix.</p><button class="button secondary small" style="margin-top:12px" id="custom-request">Request a custom design</button></div><div class="studio-layout"><div class="panel stack"><div class="row"><button class="pill" data-side="front" aria-pressed="'+(side==='front')+'">Front</button><button class="pill" data-side="back" aria-pressed="'+(side==='back')+'">Back</button><button class="button secondary small" id="size-chart">Size chart</button></div><div class="stage">'+canvas()+'</div><div class="row"><button class="button secondary small" id="add-text">Add text</button><button class="button secondary small" id="upload">Upload logo</button><button class="button secondary small" id="template">Templates</button><button class="button secondary small" id="preview-download">Download preview</button><input type="file" accept="image/png,image/jpeg,image/webp" id="art-upload" hidden></div><div id="layer-tools"></div><div id="quality" class="warn"></div></div><div class="stack"><div class="panel stack"><h3>Apparel in this enquiry</h3><div class="row" id="line-tabs">'+draft.lines.map((a,i)=>'<button class="pill" data-line="'+i+'" aria-pressed="'+(i===active)+'">'+esc(products.find(x=>x.id===a.product)?.name||'Unavailable')+' · '+esc(a.color)+'</button>').join('')+'</div><div class="columns"><label>Style<select id="style">'+products.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Colour<select id="color">'+options(p.colors,l.color)+'</select></label></div><div class="row"><button class="button secondary small" id="add-line">Add another item</button><button class="button secondary small" id="copy-line">Duplicate design</button>'+(draft.lines.length>1?'<button class="button secondary small" id="remove-line">Remove item</button>':'')+'</div></div><div class="panel stack"><h3>Bulk size mix</h3><div class="table-scroll"><table><thead><tr><th>Colour</th>'+p.sizes.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+draft.lines.map((a,i)=>a.product===p.id?'<tr><td>'+esc(a.color)+'</td>'+p.sizes.map(s=>'<td><input aria-label="'+esc(a.color+' '+s+' quantity')+'" type="number" min="0" max="100000" step="1" data-qty="'+i+'" data-size="'+esc(s)+'" value="'+(a.quantities[s]||0)+'"></td>').join('')+'</tr>':'').join('')+'</tbody></table></div><div class="row"><button class="button secondary small" id="csv">Import names / numbers</button><button class="button secondary small" id="group">Create group link</button><input type="file" accept=".csv,text/csv" id="csv-file" hidden></div><p class="help">'+(l.people.length?l.people.length+' personalisation entries attached. <button class="button secondary small" id="clear-people">Clear</button>':'Optional CSV columns: size, name, number.')+'</p></div><div class="panel stack"><h3>Live estimate</h3><div id="price"></div><p class="help">Estimate only. Final print charges, delivery and applicable tax are confirmed in your quote.</p><div class="row"><button class="button secondary small" id="save-draft">Save to account</button><button class="button" id="enquire">Request quote</button></div></div></div></div></section>'
+ main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(settings.name)+' Studio</div><h1>Make it yours.</h1><p>Design front and back, then build your bulk size mix.</p><button class="button secondary small" style="margin-top:12px" id="custom-request">Request a custom design</button></div><div class="studio-layout"><div class="panel stack"><div class="row"><button class="pill" data-side="front" aria-pressed="'+(side==='front')+'">Front</button><button class="pill" data-side="back" aria-pressed="'+(side==='back')+'">Back</button><button class="button secondary small" id="size-chart">Size chart</button></div><div class="stage">'+canvas()+'</div><div class="row studio-edit-bar"><button class="button secondary small" id="studio-undo">Undo</button><button class="button secondary small" id="studio-redo">Redo</button><button class="button secondary small" id="add-text">Add text</button><button class="button secondary small" id="upload">Upload logo</button><button class="button secondary small" id="template">Templates</button><button class="button secondary small" id="preview-download">Download preview</button><input type="file" accept="image/png,image/jpeg,image/webp" id="art-upload" hidden></div><div id="layer-tools"></div><div id="quality" class="warn"></div></div><div class="stack"><div class="panel stack"><h3>Apparel in this enquiry</h3><div class="row" id="line-tabs">'+draft.lines.map((a,i)=>'<button class="pill" data-line="'+i+'" aria-pressed="'+(i===active)+'">'+esc(products.find(x=>x.id===a.product)?.name||'Unavailable')+' · '+esc(a.color)+'</button>').join('')+'</div><div class="columns"><label>Style<select id="style">'+products.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Colour<select id="color">'+options(p.colors,l.color)+'</select></label></div><div class="row"><button class="button secondary small" id="add-line">Add another item</button><button class="button secondary small" id="copy-line">Duplicate design</button>'+(draft.lines.length>1?'<button class="button secondary small" id="remove-line">Remove item</button>':'')+'</div></div><div class="panel stack"><h3>Bulk size mix</h3><div class="table-scroll"><table><thead><tr><th>Colour</th>'+p.sizes.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+draft.lines.map((a,i)=>a.product===p.id?'<tr><td>'+esc(a.color)+'</td>'+p.sizes.map(s=>'<td><input aria-label="'+esc(a.color+' '+s+' quantity')+'" type="number" min="0" max="100000" step="1" data-qty="'+i+'" data-size="'+esc(s)+'" value="'+(a.quantities[s]||0)+'"></td>').join('')+'</tr>':'').join('')+'</tbody></table></div><div class="row"><button class="button secondary small" id="csv">Import names / numbers</button><button class="button secondary small" id="group">Create group link</button><input type="file" accept=".csv,text/csv" id="csv-file" hidden></div><p class="help">'+(l.people.length?l.people.length+' personalisation entries attached. <button class="button secondary small" id="clear-people">Clear</button>':'Optional CSV columns: size, name, number.')+'</p></div><div class="panel stack"><h3>Live estimate</h3><div id="price"></div><p class="help">Estimate only. Final print charges, delivery and applicable tax are confirmed in your quote.</p><div class="row"><button class="button secondary small" id="save-draft">Save to account</button><button class="button" id="enquire">Request quote</button></div></div></div></div></section>'
  function status(){
   const prices=quote(draft.lines,products)
   const complete=prices.every(r=>r.count>0&&r.rate!==null)
@@ -289,38 +329,65 @@ function studio(){
  tool.innerHTML=(layers.length?'<label>Active layer<select id="layer-select"><option value="-1">Select a layer</option>'+layers.map((x,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+esc(x.kind==='text'?x.text:'Artwork '+(i+1))+'</option>').join('')+'</select></label>':'')+(selectedLayer?'<div class="columns" style="margin-top:9px">'+(selectedLayer.kind==='text'?'<label>Text<input id="layer-text" value="'+esc(selectedLayer.text)+'"></label><label>Font<select id="layer-font">'+options(['Arial','Georgia','Courier New'],selectedLayer.font)+'</select></label><label>Text colour<input type="color" id="layer-fill" value="'+esc(selectedLayer.fill)+'"></label>':'')+'<label>Width<input id="layer-width" type="range" min="15" max="200" value="'+selectedLayer.width+'"></label><label>Rotation<input id="layer-rotation" type="range" min="-180" max="180" value="'+selectedLayer.rotation+'"></label><label>Horizontal position<input id="layer-x" type="range" min="0" max="300" value="'+selectedLayer.x+'"></label><label>Vertical position<input id="layer-y" type="range" min="0" max="320" value="'+selectedLayer.y+'"></label></div><button class="button secondary small" id="delete-layer" style="margin-top:8px">Delete layer</button>':'')
  const bind=(id,event,fn)=>{const elem=main.querySelector(id);if(elem)elem[event]=fn}
  bind('#layer-select','onchange',e=>{selected=Number(e.target.value);studio()})
- for(const key of ['text','font','fill','width','rotation','x','y'])bind('#layer-'+key,'oninput',e=>{
+ bind('#studio-undo','onclick',()=>travel('undo'))
+ bind('#studio-redo','onclick',()=>travel('redo'))
+ refreshHistory()
+ if(selectedLayer){
+  const controls=document.createElement('div')
+  controls.className='row layer-commands'
+  controls.innerHTML='<button type="button" class="button secondary small" data-layer-command="back" '+(selected===0?'disabled':'')+'>Send backward</button><button type="button" class="button secondary small" data-layer-command="front" '+(selected===layers.length-1?'disabled':'')+'>Bring forward</button><button type="button" class="button secondary small" data-layer-command="duplicate">Duplicate layer</button><button type="button" class="button secondary small" data-layer-command="centre">Centre in print area</button>'
+  tool.append(controls)
+  controls.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+   checkpoint()
+   const command=b.dataset.layerCommand
+   if(command==='centre'){const a=p.area||placement;selectedLayer.x=a.x+a.w/2;selectedLayer.y=a.y+a.h/2}
+   else if(command==='duplicate'){layers.splice(selected+1,0,{...selectedLayer,x:Math.min(300,selectedLayer.x+8),y:Math.min(320,selectedLayer.y+8)});selected++}
+   else{const target=selected+(command==='back'?-1:1);[layers[selected],layers[target]]=[layers[target],layers[selected]];selected=target}
+   persist();studio()
+  })
+ }
+
+ for(const key of ['text','font','fill','width','rotation','x','y']){
+  const field=main.querySelector('#layer-'+key)
+  if(!field)continue
+  let recorded=false
+  field.onchange=field.onblur=()=>{recorded=false}
+  field.oninput=e=>{
+  if(!recorded){checkpoint();recorded=true}
   if(key==='width'){selectedLayer.height=selectedLayer.height*Number(e.target.value)/selectedLayer.width;selectedLayer.width=Number(e.target.value)}
   else selectedLayer[key]=['rotation','x','y'].includes(key)?Number(e.target.value):e.target.value
   persist();draw()
- })
- bind('#delete-layer','onclick',()=>{layers.splice(selected,1);selected=-1;persist();studio()})
+  }
+ }
+ bind('#delete-layer','onclick',()=>{checkpoint();layers.splice(selected,1);selected=-1;persist();studio()})
  let drag=null
  const coords=e=>{const box=stage.getBoundingClientRect();return {x:(e.clientX-box.left)*300/box.width,y:(e.clientY-box.top)*320/box.height}}
  stage.onpointerdown=e=>{
   const pt=coords(e);const index=layers.findLastIndex(z=>Math.abs(pt.x-z.x)<=z.width/2+5&&Math.abs(pt.y-z.y)<=z.height/2+5)
   if(index<0)return
-  selected=index;drag={x:pt.x-layers[index].x,y:pt.y-layers[index].y}
+  selected=index;drag={moved:false,x:pt.x-layers[index].x,y:pt.y-layers[index].y}
   stage.setPointerCapture(e.pointerId);draw()
  }
- stage.onpointermove=e=>{if(!drag)return;const pt=coords(e);layers[selected].x=Math.min(300,Math.max(0,pt.x-drag.x));layers[selected].y=Math.min(320,Math.max(0,pt.y-drag.y));draw()}
+ stage.onpointermove=e=>{if(!drag)return;if(!drag.moved){checkpoint();drag.moved=true}const pt=coords(e);layers[selected].x=Math.min(300,Math.max(0,pt.x-drag.x));layers[selected].y=Math.min(320,Math.max(0,pt.y-drag.y));draw()}
  stage.onpointerup=stage.onpointercancel=()=>{if(drag){drag=null;persist();studio()}}
  main.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;selected=-1;studio()})
  main.querySelectorAll('[data-line]').forEach(b=>b.onclick=()=>{active=Number(b.dataset.line);selected=-1;studio()})
  main.querySelectorAll('[data-qty]').forEach(x=>x.oninput=()=>{draft.lines[Number(x.dataset.qty)].quantities[x.dataset.size]=Math.min(100000,Math.max(0,Math.floor(Number(x.value)||0)));persist();status()})
- bind('#style','onchange',e=>{const next=makeLine(products.find(x=>x.id===e.target.value));next.design=l.design;draft.lines[active]=next;selected=-1;persist();studio()})
- bind('#color','onchange',e=>{l.color=e.target.value;persist();studio()})
- bind('#add-line','onclick',()=>{draft.lines.push(makeLine(p));active=draft.lines.length-1;selected=-1;persist();studio()})
- bind('#copy-line','onclick',()=>{const next=clone(l);next.people=[];draft.lines.push(next);active=draft.lines.length-1;selected=-1;persist();studio()})
- bind('#remove-line','onclick',()=>{draft.lines.splice(active,1);active=Math.max(0,active-1);selected=-1;persist();studio()})
+ bind('#style','onchange',e=>{checkpoint();const next=makeLine(products.find(x=>x.id===e.target.value));next.design=l.design;draft.lines[active]=next;selected=-1;persist();studio()})
+ bind('#color','onchange',e=>{checkpoint();l.color=e.target.value;persist();studio()})
+ bind('#add-line','onclick',()=>{checkpoint();draft.lines.push(makeLine(p));active=draft.lines.length-1;selected=-1;persist();studio()})
+ bind('#copy-line','onclick',()=>{checkpoint();const next=clone(l);next.people=[];draft.lines.push(next);active=draft.lines.length-1;selected=-1;persist();studio()})
+ bind('#remove-line','onclick',()=>{checkpoint();draft.lines.splice(active,1);active=Math.max(0,active-1);selected=-1;persist();studio()})
  bind('#size-chart','onclick',()=>modalOpen(p.name+' size chart',chart(p)))
- bind('#add-text','onclick',()=>{layers.push(textLayer());selected=layers.length-1;persist();studio();main.querySelector('#layer-text')?.select()})
+ bind('#add-text','onclick',()=>{checkpoint();layers.push(textLayer());selected=layers.length-1;persist();studio();main.querySelector('#layer-text')?.select()})
  bind('#template','onclick',templateModal)
  bind('#custom-request','onclick',createCustom)
  bind('#upload','onclick',()=>main.querySelector('#art-upload').click())
  bind('#art-upload','onchange',guard(async e=>{
   const src=await readArtwork(e.target.files[0]);const img=loadImage(src);await img.decode()
   const scale=Math.min(115/img.naturalWidth,115/img.naturalHeight)
+  if(current()!==l||l.design[side]!==layers)return notice('Artwork was not added because the active canvas changed.')
+  checkpoint()
   layers.push({kind:'image',src,x:150,y:145,width:img.naturalWidth*scale,height:img.naturalHeight*scale,rotation:0})
   selected=layers.length-1;persist();studio()
  }))
@@ -374,7 +441,7 @@ function enquiry(){
   button.disabled=true
   try{
    const {order}=await api('orders',{...data,id:draft.id,lines:draft.lines})
-   draft={id:crypto.randomUUID(),lines:[],form:{}};active=0;selected=-1;persist();studio()
+   draft={id:crypto.randomUUID(),lines:[],form:{}};active=0;selected=-1;history.clear();persist();studio()
    const message='Hello '+settings.name+', I would like a quote for '+order.quantity+' pieces. Enquiry '+order.ref+'. Required by '+order.deadline+'.'
    const link=settings.whatsapp?'https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent(message):''
    modalOpen('Enquiry saved','<div class="stack"><p>Reference <strong>'+esc(order.ref)+'</strong></p>'+(link?'<a class="button" href="'+esc(link)+'" target="_blank" rel="noopener">Continue to WhatsApp</a>':'<p>WhatsApp is awaiting the business number. Your enquiry is saved in your account.</p>')+'<a class="button secondary" href="/account/order/'+esc(order.id)+'">View enquiry</a></div>')
@@ -516,8 +583,8 @@ async function customerOrder(body,id){
 const field=(name,label,type='text',value='',extra='')=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>'
 const check=(name,label,value)=>'<label style="display:flex;align-items:center"><input type="checkbox" name="'+name+'" '+(value?'checked':'')+'>'+esc(label)+'</label>'
 const submit=label=>'<button class="button">'+esc(label)+'</button>'
-const ownerPanels=['Overview','Orders','Catalogue','Settings','Finance & reports']
-const ownerIcons=['◫','▤','▧','◉','▥']
+const ownerPanels=['Overview','Orders','Catalogue','Settings','Finance & reports','Production board']
+const ownerIcons=['◫','▤','▧','◉','▥','▦']
 let adminTab=0
 async function admin(){
  if(user?.role!=='owner'){
@@ -538,6 +605,12 @@ async function admin(){
  const helpers={esc,queue:()=>{adminTab=1;admin().catch(e=>notice(e.message))},exportRows:(name,rows)=>blobDownload(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),name)}
  if(adminTab===1)return ownerQueue(box,list,helpers)
  if(adminTab===4)return ownerReports(box,list,helpers)
+ if(adminTab===5)return ownerBoard(box,list,{esc,move:async(order,status)=>{
+  try{
+   await api('admin/order/'+order.id,{action:'status',status,productionDate:order.productionDate,followup:order.followup})
+   await admin();notice(order.ref+' moved to '+status.toLowerCase()+'.')
+  }catch(error){notice(error.message)}
+ }})
  ownerOverview(box,list,helpers)
 }
 function adminSettings(box,s,presets){

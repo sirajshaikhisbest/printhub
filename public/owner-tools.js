@@ -54,3 +54,33 @@ export function ownerReports(box,orders,helpers){
  box.innerHTML='<div class="owner-heading"><div><h2>Finance & reporting</h2><p>Compare confirmed value, receipts, balances and vendor quotes.</p></div><button class="button secondary" id="export-ledger">Export ledger</button></div><div class="owner-metrics">'+totals.map(([name,n])=>'<div class="panel metric"><span>'+name+'</span><strong>'+money(n)+'</strong></div>').join('')+'</div><section class="panel stack"><h3>Receivables</h3><div class="table-scroll"><table><thead><tr><th>Order</th><th>Customer</th><th>Confirmed value</th><th>Received</th><th>Balance</th><th>Recorded costs</th></tr></thead><tbody>'+active.map(o=>'<tr><td><a href="/admin/order/'+esc(o.id)+'">'+esc(o.ref)+'</a></td><td>'+esc(o.name)+'</td><td>'+money(quoteValue(o))+'</td><td>'+money(paid(o))+'</td><td>'+money(due(o))+'</td><td>'+money(costs(o))+'</td></tr>').join('')+'</tbody></table></div>'+(active.length?'':'<p class="owner-empty">Confirmed orders and their balances will appear here.</p>')+'</section><section class="panel stack"><h3>Vendor quote history</h3>'+(entries.length?'<div class="table-scroll"><table><thead><tr><th>Vendor</th><th>Quotes</th><th>Total quoted</th></tr></thead><tbody>'+entries.map(([name,count,total])=>'<tr><td>'+esc(name)+'</td><td>'+count+'</td><td>'+money(total)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="owner-empty">Record vendor quotes on an order to compare them here.</p>')+'</section>'
  box.querySelector('#export-ledger').onclick=()=>exportRows('printhub-ledger.csv',[['Reference','Date','Type','Amount INR','Payment reference'],...orders.flatMap(o=>o.ledger.map(x=>[o.ref,x.date,x.type,x.amount,x.ref]))])
 }
+
+export function ownerBoard(box,orders,{esc,move}){
+ const now=new Date().toISOString().slice(0,10)
+ const visible=orders.filter(o=>o.status!=='Delivered')
+ const ready=visible.filter(o=>o.status==='Order confirmed'&&o.proofs.at(-1)?.approvedAt).length
+ const overdue=visible.filter(o=>o.deadline&&o.deadline<now).length
+ box.innerHTML='<div class="owner-heading"><div><h2>Production board</h2><p>Review readiness and move jobs through production.</p></div></div><div class="owner-metrics"><div class="panel metric"><span>Active jobs</span><strong>'+visible.length+'</strong></div><div class="panel metric"><span>Ready to print</span><strong>'+ready+'</strong></div><div class="panel metric"><span>Past deadline</span><strong>'+overdue+'</strong></div><div class="panel metric"><span>Awaiting artwork</span><strong>'+visible.filter(o=>confirmed(o)&&!o.proofs.at(-1)?.approvedAt).length+'</strong></div></div><div class="production-board" aria-label="Order stages"></div>'
+ const board=box.querySelector('.production-board')
+ function card(o){
+  const proof=o.proofs.at(-1)
+  const notes=[o.quotes.length?'Quote ready':'Quote needed',proof?.approvedAt?'Proof approved':proof?'Proof pending':'No proof',o.shipments.length?'Tracking added':'No tracking']
+  return '<article class="production-card" draggable="true" data-job="'+esc(o.id)+'"><a href="/admin/order/'+esc(o.id)+'"><strong>'+esc(o.ref)+'</strong><span>'+esc(o.name)+'</span></a><div class="production-card-meta"><span>'+o.quantity+' pieces</span><span'+(o.deadline&&o.deadline<now&&o.status!=='Delivered'?' class="production-late"':'')+'>'+shortDate(o.deadline)+'</span></div><div class="production-checks">'+notes.map(x=>'<span>'+x+'</span>').join('')+'</div><label>Move to<select data-move="'+esc(o.id)+'">'+flow.map(x=>'<option'+(x===o.status?' selected':'')+'>'+x+'</option>').join('')+'</select></label></article>'
+ }
+ board.innerHTML=flow.map(status=>{const items=orders.filter(o=>o.status===status);return '<section class="production-lane" data-lane="'+esc(status)+'"><h3>'+status+' <span>'+items.length+'</span></h3>'+(items.length?items.map(card).join(''):'<p class="owner-empty">No jobs in this stage.</p>')+'</section>'}).join('')
+ let moving=false
+ async function request(id,status,control){
+  const order=orders.find(o=>o.id===id)
+  if(!order||order.status===status||moving)return
+  moving=true
+  if(control)control.disabled=true
+  try{await move(order,status)}finally{if(control){control.value=order.status;control.disabled=false}moving=false}
+ }
+ for(const el of board.querySelectorAll('[data-job]'))el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.job)
+ for(const lane of board.querySelectorAll('[data-lane]')){
+  lane.ondragover=e=>{e.preventDefault();lane.classList.add('is-drop-target')}
+  lane.ondragleave=e=>{if(!lane.contains(e.relatedTarget))lane.classList.remove('is-drop-target')}
+  lane.ondrop=e=>{e.preventDefault();lane.classList.remove('is-drop-target');request(e.dataTransfer.getData('text/plain'),lane.dataset.lane)}
+ }
+ for(const control of board.querySelectorAll('[data-move]'))control.onchange=()=>request(control.dataset.move,control.value,control)
+}
