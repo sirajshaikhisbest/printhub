@@ -88,3 +88,29 @@ test('quote PDF and production ZIP have correct file signatures',async()=>{
  const bytes=new Uint8Array(await zip([['quantity.csv','size,pieces\nM,100']]).arrayBuffer())
  assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4])
 })
+
+test('owner uploads storefront images separately and preserves edited product order',async()=>{
+ const call=fixture()
+ const guest=await call('admin/media',{image:'data:image/png;base64,aGVsbG8='})
+ assert.equal(guest.status,401)
+ const owner=await call('auth/login',{email:env.PRINTHUB_ADMIN_EMAIL,password:env.PRINTHUB_ADMIN_PASSWORD})
+ const src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzgAAAABJRU5ErkJggg=='
+ const uploaded=await call('admin/media',{image:src},owner.session)
+ assert.match(uploaded.url,/^\/api\/media\/[a-f0-9]{64}$/)
+ const product=await call('admin/product',{...seedProducts[0],name:'Updated shirt',front:uploaded.url,back:src},owner.session)
+ assert.equal(product.product.front,uploaded.url)
+ assert.equal(product.product.back,uploaded.url)
+ const catalogue=await call('catalogue')
+ assert.equal(catalogue.products[0].name,'Updated shirt')
+ assert.equal(catalogue.products[0].front,uploaded.url)
+})
+
+test('an unfinished draft preserves quote form fields but is not a valid enquiry',async()=>{
+ const call=fixture()
+ const buyer=await call('auth/register',{email:'draft@example.com',password:'local-test-draft'})
+ const lines=[{product:'style-1',color:'black',quantities:{M:0},design:{front:[],back:[]}}]
+ const form={pin:'560001',deadline:'2027-02-01',phone:'9999999999',notes:'Test draft'}
+ assert.equal((await call('draft',{lines,form},buyer.session)).status,200)
+ assert.deepEqual((await call('draft',undefined,buyer.session)).draft.form,form)
+ assert.equal((await call('orders',{id:crypto.randomUUID(),lines,...form},buyer.session)).status,400)
+})

@@ -19,18 +19,28 @@ const now=()=>new Date().toISOString()
 const positive=n=>Number.isFinite(Number(n))&&Number(n)>=0
 const validImage=s=>typeof s==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)&&s.length<=1800000
 const image=s=>validImage(s)||/^\/images\/[a-z\d.-]+$/i.test(s||'')?s:''
+const mediaPath=/^\/api\/media\/([a-f0-9]{64})$/
+function publicImage(value){
+ return image(value)||(typeof value==='string'&&mediaPath.test(value)?value:'')
+}
+async function storePublicImage(db,value){
+ if(!validImage(value))return publicImage(value)
+ const id=await digest(value)
+ await db.insert('media:'+id,value)
+ return '/api/media/'+id
+}
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})}
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}})
 const total=lines=>lines.reduce((n,l)=>n+Object.values(l.quantities).reduce((a,b)=>a+b,0),0)
 const orderPublic=o=>{const {email,internal,ledger,qc,vendors,...visible}=o;return visible}
-function checkedLines(input,products){
+function checkedLines(input,products,{draft=false}={}){
  if(!Array.isArray(input)||!input.length||input.length>30)fail('Add between 1 and 30 order lines.')
  let artworkBytes=0
  return input.map(l=>{
   const p=products.find(x=>x.id===l.product&&x.published)
   if(!p||!p.colors.includes(l.color))fail('A selected product or colour is unavailable.')
   const quantities=Object.fromEntries(p.sizes.map(s=>[s,Number(l.quantities?.[s]??0)]))
-  if(Object.values(quantities).some(n=>!Number.isInteger(n)||n<0||n>100000)||!Object.values(quantities).some(Boolean))fail('Enter a positive quantity for at least one size on each line.')
+  if(Object.values(quantities).some(n=>!Number.isInteger(n)||n<0||n>100000)||(!draft&&!Object.values(quantities).some(Boolean)))fail('Enter valid quantities and add at least one item to each order line.')
   const sides={}
   for(const side of ['front','back']){
    const layers=l.design?.[side]||[]
@@ -47,7 +57,7 @@ function checkedLines(input,products){
   }
   const people=(Array.isArray(l.people)?l.people:[]).slice(0,10000).map(x=>({size:text(x.size,30),name:text(x.name,80),number:text(x.number,12)}))
   if(people.some(x=>!p.sizes.includes(x.size)))fail('The personalisation list contains an invalid size.')
-  if(people.length&&p.sizes.some(s=>people.filter(x=>x.size===s).length!==quantities[s]))fail('Match the personalisation list to the quantity of each size.')
+  if(!draft&&people.length&&p.sizes.some(s=>people.filter(x=>x.size===s).length!==quantities[s]))fail('Match the personalisation list to the quantity of each size.')
   return {product:p.id,color:l.color,quantities,design:sides,people}
  })
 }
@@ -56,13 +66,20 @@ function productInput(d){
  const colors=[...new Set((d.colors||[]).map(x=>text(x,30)).filter(Boolean))].slice(0,25)
  const tiers=(d.tiers||[]).map(x=>[Number(x[0]),Number(x[1])]).sort((a,b)=>a[0]-b[0])
  if(!text(d.name,100)||!sizes.length||!colors.length||!tiers.length||tiers.some((x,i)=>!Number.isSafeInteger(x[0])||x[0]<1||!positive(x[1])||(i&&x[0]===tiers[i-1][0])))fail('Provide a name, sizes, colours and unique valid pricing tiers.')
- return {...d,id:/^[a-z0-9-]{1,80}$/i.test(d.id)?d.id:uid(),name:text(d.name,100),category:text(d.category,60)||'T-shirts',fabric:text(d.fabric,80),sizes,colors,tiers,chart:(d.chart||[]).filter(x=>sizes.includes(x.size)&&positive(x.chest)&&positive(x.length)).slice(0,25),unit:d.unit==='in'?'in':'cm',front:image(d.front),back:image(d.back),surcharges:Object.fromEntries(colors.map(c=>[c,positive(d.surcharges?.[c])?Number(d.surcharges[c]):0])),printFee:positive(d.printFee)?Number(d.printFee):0,published:!!d.published}
+ return {...d,id:/^[a-z0-9-]{1,80}$/i.test(d.id)?d.id:uid(),name:text(d.name,100),category:text(d.category,60)||'T-shirts',fabric:text(d.fabric,80),sizes,colors,tiers,chart:(d.chart||[]).filter(x=>sizes.includes(x.size)&&positive(x.chest)&&positive(x.length)).slice(0,25),unit:d.unit==='in'?'in':'cm',front:publicImage(d.front),back:publicImage(d.back),surcharges:Object.fromEntries(colors.map(c=>[c,positive(d.surcharges?.[c])?Number(d.surcharges[c]):0])),printFee:positive(d.printFee)?Number(d.printFee):0,published:!!d.published}
 }
 export async function api(req,db,env={}){
  try{
   const url=new URL(req.url)
   const route=url.pathname.slice(5).split('/').filter(Boolean)
   const method=req.method
+  if(route[0]==='media'&&method==='GET'){
+   const id=url.pathname.match(mediaPath)?.[1]
+   const data=id?await db.get('media:'+id):null
+   if(!validImage(data))return new Response('Not found',{status:404})
+   const [kind, encoded]=data.split(',')
+   return new Response(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),{headers:{'Content-Type':kind.slice(5,-7),'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'}})
+  }
   if(!['GET','POST'].includes(method))fail('Method not allowed.',405)
   if(method==='POST'&&(req.headers.get('origin')&&req.headers.get('origin')!==url.origin||!req.headers.get('content-type')?.startsWith('application/json')))fail('Invalid request.',403)
   let d={}
@@ -111,7 +128,7 @@ export async function api(req,db,env={}){
    needUser()
    const key='draft:'+user.email
    if(method==='GET')return json({draft:await db.get(key)})
-   await db.put(key,{lines:checkedLines(d.lines,products)})
+   await db.put(key,{lines:checkedLines(d.lines,products,{draft:true}),form:{pin:text(d.form?.pin,6),deadline:text(d.form?.deadline,10),phone:text(d.form?.phone,24),notes:text(d.form?.notes)}})
    return json({ok:true})
   }
   if(route[0]==='groups'){
@@ -187,14 +204,23 @@ export async function api(req,db,env={}){
   if(route[0]==='admin'){
    needOwner()
    if(method==='GET')return json({products,settings,themes,orders:await db.list('order:')})
+   if(route[1]==='media'){
+    if(!validImage(d.image))fail('Choose a valid PNG, JPG or WebP image.')
+    return json({url:await storePublicImage(db,d.image)})
+   }
    if(route[1]==='settings'){
-    const slides=(d.slides||[]).slice(0,10).map(s=>({title:text(s.title,100),text:text(s.text,300),image:image(s.image)})).filter(s=>s.title)
-    const next={name:text(d.name,40)||defaults.name,logo:image(d.logo),theme:themes.includes(d.theme)?d.theme:'Foundry',announcement:text(d.announcement,200),announcementOn:!!d.announcementOn,whatsapp:text(d.whatsapp,25).replace(/\D/g,''),slides:slides.length?slides:defaults.slides}
+    const slides=(d.slides||[]).slice(0,10).map(s=>({title:text(s.title,100),text:text(s.text,300),image:publicImage(s.image)})).filter(s=>s.title)
+    const next={name:text(d.name,40)||defaults.name,logo:publicImage(d.logo),theme:themes.includes(d.theme)?d.theme:'Foundry',announcement:text(d.announcement,200),announcementOn:!!d.announcementOn,whatsapp:text(d.whatsapp,25).replace(/\D/g,''),slides:slides.length?slides:defaults.slides}
+    next.logo=await storePublicImage(db,next.logo)
+    next.slides=await Promise.all(next.slides.map(async slide=>({...slide,image:await storePublicImage(db,slide.image)})))
     await db.put('settings',next);return json({settings:next})
    }
    if(route[1]==='product'){
     const p=productInput(d)
-    await db.put('products',[...products.filter(x=>x.id!==p.id),p])
+    p.front=await storePublicImage(db,p.front)
+    p.back=await storePublicImage(db,p.back)
+    const updated=products.some(x=>x.id===p.id)?products.map(x=>x.id===p.id?p:x):[...products,p]
+    await db.put('products',updated)
     return json({product:p})
    }
    if(route[1]==='order'){

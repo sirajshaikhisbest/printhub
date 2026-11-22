@@ -11,6 +11,7 @@ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fa
 const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
 const placement={x:80,y:84,w:140,h:152,cm:32}
 const imageCache=new Map()
+const paintVersions=new WeakMap()
 const stockPhoto=p=>p.id?.match(/^style-(?:[1-9]|1[0-9]|2[0-5])$/)?'/images/catalogue/'+p.id+'.webp':''
 const rackPhoto=p=>['style-1','style-25','style-3','style-4','style-9','style-11'].includes(p.id)?'/images/rack/'+p.id+'.webp':''
 const clothingPaths={
@@ -45,16 +46,24 @@ function loadImage(src){
  if(!imageCache.has(src)){const img=new Image();img.src=src;imageCache.set(src,img)}
  return imageCache.get(src)
 }
+const frontSource=(product,color,which)=>product[which]||(which==='front'&&product.colors?.[0]===color?stockPhoto(product):'')
+async function preparePreview(product,color,which,layers){
+ const sources=[frontSource(product,color,which),...layers.filter(x=>x.kind==='image').map(x=>x.src)]
+ await Promise.all(sources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
+}
 function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=false){
  if(!canvas||!p)return
+ const version=(paintVersions.get(canvas)||0)+1
+ paintVersions.set(canvas,version)
+ const repaint=()=>{if(paintVersions.get(canvas)===version)paint(canvas,p,color,which,layers,selectedIndex,showArea)}
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,300,320)
- const custom=loadImage(p[which]||(which==='front'&&p.colors?.[0]===color?stockPhoto(p):''))
+ const custom=loadImage(frontSource(p,color,which))
  if(custom?.complete&&custom.naturalWidth){
   const scale=Math.min(300/custom.naturalWidth,320/custom.naturalHeight)
   const w=custom.naturalWidth*scale,h=custom.naturalHeight*scale
   ctx.drawImage(custom,(300-w)/2,(320-h)/2,w,h)
  }else{
-  if(custom){custom.addEventListener('load',()=>paint(canvas,p,color,which,layers,selectedIndex,showArea),{once:true})}
+  if(custom){custom.addEventListener('load',repaint,{once:true})}
   const kind=p.shape||'tee'
   const shape=clothingPaths[kind]||clothingPaths[/hood|zip|long/.test(kind)&&kind!=='sleevehood'?'long':kind==='sleevehood'?'tank':'tee']
   const garment=new Path2D(shape)
@@ -97,7 +106,7 @@ function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=
   }else{
    const img=loadImage(l.src)
    if(img?.complete&&img.naturalWidth)ctx.drawImage(img,-l.width/2,-l.height/2,l.width,l.height)
-   else img?.addEventListener('load',()=>paint(canvas,p,color,which,layers,selectedIndex,showArea),{once:true})
+   else img?.addEventListener('load',repaint,{once:true})
   }
   if(i===selectedIndex){ctx.strokeStyle='#d0e100';ctx.lineWidth=1.5;ctx.strokeRect(-l.width/2,-l.height/2,l.width,l.height)}
   ctx.restore()
@@ -203,9 +212,13 @@ async function readArtwork(file){
  if(file.size>950000)throw new Error('Use an image under 950 KB.')
  return new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(file)})
 }
+async function uploadStorefrontImage(file){
+ const {url}=await api('admin/media',{image:await readArtwork(file)})
+ return url
+}
 function templateArtwork(layout,fill){
- const c=document.createElement('canvas');c.width=1024;c.height=1024
- const ctx=c.getContext('2d');ctx.fillStyle=fill;ctx.strokeStyle=fill;ctx.lineWidth=22
+ const c=document.createElement('canvas');c.width=2048;c.height=2048
+ const ctx=c.getContext('2d');ctx.scale(2,2);ctx.fillStyle=fill;ctx.strokeStyle=fill;ctx.lineWidth=22
  if(layout==='Club badge'){
   ctx.beginPath();ctx.moveTo(240,240);ctx.lineTo(512,168);ctx.lineTo(784,240);ctx.lineTo(746,540);ctx.quadraticCurveTo(708,767,512,855);ctx.quadraticCurveTo(316,767,278,540);ctx.closePath();ctx.stroke()
   ctx.beginPath();ctx.moveTo(347,473);ctx.lineTo(512,322);ctx.lineTo(677,473);ctx.lineTo(512,645);ctx.closePath();ctx.stroke()
@@ -255,8 +268,9 @@ function studio(){
  main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(settings.name)+' Studio</div><h1>Make it yours.</h1><p>Design front and back, then build your bulk size mix.</p><button class="button secondary small" style="margin-top:12px" id="custom-request">Request a custom design</button></div><div class="studio-layout"><div class="panel stack"><div class="row"><button class="pill" data-side="front" aria-pressed="'+(side==='front')+'">Front</button><button class="pill" data-side="back" aria-pressed="'+(side==='back')+'">Back</button><button class="button secondary small" id="size-chart">Size chart</button></div><div class="stage">'+canvas()+'</div><div class="row"><button class="button secondary small" id="add-text">Add text</button><button class="button secondary small" id="upload">Upload logo</button><button class="button secondary small" id="template">Templates</button><button class="button secondary small" id="preview-download">Download preview</button><input type="file" accept="image/png,image/jpeg,image/webp" id="art-upload" hidden></div><div id="layer-tools"></div><div id="quality" class="warn"></div></div><div class="stack"><div class="panel stack"><h3>Apparel in this enquiry</h3><div class="row" id="line-tabs">'+draft.lines.map((a,i)=>'<button class="pill" data-line="'+i+'" aria-pressed="'+(i===active)+'">'+esc(products.find(x=>x.id===a.product)?.name||'Unavailable')+' · '+esc(a.color)+'</button>').join('')+'</div><div class="columns"><label>Style<select id="style">'+products.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Colour<select id="color">'+options(p.colors,l.color)+'</select></label></div><div class="row"><button class="button secondary small" id="add-line">Add another item</button><button class="button secondary small" id="copy-line">Duplicate design</button>'+(draft.lines.length>1?'<button class="button secondary small" id="remove-line">Remove item</button>':'')+'</div></div><div class="panel stack"><h3>Bulk size mix</h3><div class="table-scroll"><table><thead><tr><th>Colour</th>'+p.sizes.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+draft.lines.map((a,i)=>a.product===p.id?'<tr><td>'+esc(a.color)+'</td>'+p.sizes.map(s=>'<td><input aria-label="'+esc(a.color+' '+s+' quantity')+'" type="number" min="0" max="100000" step="1" data-qty="'+i+'" data-size="'+esc(s)+'" value="'+(a.quantities[s]||0)+'"></td>').join('')+'</tr>':'').join('')+'</tbody></table></div><div class="row"><button class="button secondary small" id="csv">Import names / numbers</button><button class="button secondary small" id="group">Create group link</button><input type="file" accept=".csv,text/csv" id="csv-file" hidden></div><p class="help">'+(l.people.length?l.people.length+' personalisation entries attached. <button class="button secondary small" id="clear-people">Clear</button>':'Optional CSV columns: size, name, number.')+'</p></div><div class="panel stack"><h3>Live estimate</h3><div id="price"></div><p class="help">Estimate only. Final print charges, delivery and applicable tax are confirmed in your quote.</p><div class="row"><button class="button secondary small" id="save-draft">Save to account</button><button class="button" id="enquire">Request quote</button></div></div></div></div></section>'
  function status(){
   const prices=quote(draft.lines,products)
+  const complete=prices.every(r=>r.count>0&&r.rate!==null)
   const sum=prices.reduce((n,r)=>n+(r.total||0),0)
-  main.querySelector('#price').innerHTML=prices.map((r,i)=>'<p>'+esc(products.find(x=>x.id===draft.lines[i].product)?.name||'Style')+' · '+r.count+' pcs · '+(r.rate===null?'Min. '+r.minimum+' pcs per style':money(r.rate)+'/pc · '+money(r.total))+'</p>').join('')+'<strong class="stat">'+money(sum)+'</strong>'
+  main.querySelector('#price').innerHTML=prices.map((r,i)=>'<p>'+esc(products.find(x=>x.id===draft.lines[i].product)?.name||'Style')+' · '+r.count+' pcs · '+(r.rate===null?'Min. '+r.minimum+' pcs per style':money(r.rate)+'/pc · '+money(r.total))+'</p>').join('')+'<strong class="stat">'+(complete?money(sum):'Update quantities for a full estimate')+'</strong>'
  }
  const stage=main.querySelector('canvas')
  function draw(){
@@ -310,7 +324,12 @@ function studio(){
   layers.push({kind:'image',src,x:150,y:145,width:img.naturalWidth*scale,height:img.naturalHeight*scale,rotation:0})
   selected=layers.length-1;persist();studio()
  }))
- bind('#preview-download','onclick',()=>{const tmp=document.createElement('canvas');tmp.width=300;tmp.height=320;paint(tmp,p,l.color,side,layers);download(tmp.toDataURL('image/png'),p.id+'-'+side+'.png')})
+ bind('#preview-download','onclick',guard(async()=>{
+  const view=side,design=clone(layers),color=l.color
+  await preparePreview(p,color,view,design)
+  const tmp=document.createElement('canvas');tmp.width=300;tmp.height=320
+  paint(tmp,p,color,view,design);download(tmp.toDataURL('image/png'),p.id+'-'+view+'.png')
+ }))
  bind('#csv','onclick',()=>main.querySelector('#csv-file').click())
  bind('#csv-file','onchange',guard(async e=>{
   const file=e.target.files[0];if(!file)return
@@ -324,7 +343,7 @@ function studio(){
  }))
  bind('#clear-people','onclick',()=>{l.people=[];persist();studio()})
  bind('#group','onclick',()=>authThen(()=>groupCreate(p,l)))
- bind('#save-draft','onclick',()=>authThen(guard(async()=>{await api('draft',{lines:draft.lines});notice('Draft saved to your account.')})))
+ bind('#save-draft','onclick',()=>authThen(guard(async()=>{await api('draft',{lines:draft.lines,form:draft.form});notice('Draft saved to your account.')})))
  bind('#enquire','onclick',()=>authThen(enquiry))
  draw();status()
 }
@@ -355,7 +374,7 @@ function enquiry(){
   button.disabled=true
   try{
    const {order}=await api('orders',{...data,id:draft.id,lines:draft.lines})
-   draft={id:crypto.randomUUID(),lines:[],form:{}};persist()
+   draft={id:crypto.randomUUID(),lines:[],form:{}};active=0;selected=-1;persist();studio()
    const message='Hello '+settings.name+', I would like a quote for '+order.quantity+' pieces. Enquiry '+order.ref+'. Required by '+order.deadline+'.'
    const link=settings.whatsapp?'https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent(message):''
    modalOpen('Enquiry saved','<div class="stack"><p>Reference <strong>'+esc(order.ref)+'</strong></p>'+(link?'<a class="button" href="'+esc(link)+'" target="_blank" rel="noopener">Continue to WhatsApp</a>':'<p>WhatsApp is awaiting the business number. Your enquiry is saved in your account.</p>')+'<a class="button secondary" href="/account/order/'+esc(order.id)+'">View enquiry</a></div>')
@@ -424,8 +443,7 @@ async function productionPack(o){
   Object.entries(l.quantities).filter(([,n])=>n).forEach(([s,n])=>quantities.push([p.name,l.color,s,n]))
   l.people.forEach(x=>roster.push([p.name,l.color,x.size,x.name,x.number]))
   for(const which of ['front','back']){
-   const imageSources=[p[which],...l.design[which].filter(a=>a.kind==='image').map(a=>a.src)]
-   await Promise.all(imageSources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
+   await preparePreview(p,l.color,which,l.design[which])
    const c=document.createElement('canvas');c.width=300;c.height=320
    paint(c,p,l.color,which,l.design[which])
    files.push([folder+'/'+which+'-mockup.png',imageFile(c.toDataURL()).bytes])
@@ -471,7 +489,7 @@ async function account(){
  const [{orders},{draft:cloud}]=await Promise.all([api('orders'),api('draft')])
  body.innerHTML='<div class="row"><h3>'+esc(user.name)+'</h3><button class="button secondary small" id="sign-out">Sign out</button>'+(cloud?'<button class="button secondary small" id="cloud-draft">Continue saved draft</button>':'')+'</div>'+orders.sort((a,b)=>b.date.localeCompare(a.date)).map(o=>'<a class="panel" href="/account/order/'+esc(o.id)+'"><h3>'+esc(o.ref)+'</h3><p>'+o.quantity+' pieces · '+esc(o.status)+' · '+date(o.date)+'</p></a>').join('')+(orders.length?'':'<p>Your enquiries will appear here.</p><a class="button" href="/studio">Open Design Studio</a>')
  body.querySelector('#sign-out').onclick=guard(async()=>{await api('auth/logout',{});user=null;await account()})
- body.querySelector('#cloud-draft')?.addEventListener('click',()=>{draft={id:crypto.randomUUID(),lines:cloud.lines,form:{}};persist();location.href='/studio'})
+ body.querySelector('#cloud-draft')?.addEventListener('click',()=>{draft={id:crypto.randomUUID(),lines:cloud.lines,form:cloud.form||{}};persist();location.href='/studio'})
 }
 async function customerOrder(body,id){
  const {order:o}=await api('orders/'+id)
@@ -529,7 +547,7 @@ function adminSettings(box,s,presets){
  let logo=s.logo
  const preview=()=>{box.querySelector('#logo-preview').innerHTML=logo?'<img src="'+esc(logo)+'" width="64" alt="Logo preview"><button type="button" class="button secondary small">Remove logo</button>':'';box.querySelector('#logo-preview button')?.addEventListener('click',()=>{logo='';preview()})}
  preview()
- box.querySelector('#site-logo').onchange=guard(async e=>{if(e.target.files[0]){logo=await readArtwork(e.target.files[0]);preview()}})
+ box.querySelector('#site-logo').onchange=guard(async e=>{if(e.target.files[0]){logo=await uploadStorefrontImage(e.target.files[0]);preview()}})
  const edit=box.querySelector('#slides')
  function drawSlides(){
   edit.innerHTML=slides.map((s,i)=>'<div class="panel stack" data-slide="'+i+'"><h3>Slide '+(i+1)+'</h3><label>Headline<textarea name="slide-title" required maxlength="100">'+esc(s.title)+'</textarea></label><label>Description<textarea name="slide-text" maxlength="300">'+esc(s.text)+'</textarea></label>'+(s.image?'<img src="'+esc(s.image)+'" alt="Carousel image" width="140">':'')+'<label>Image<input type="file" accept="image/png,image/jpeg,image/webp"></label><div class="row"><button class="button secondary small" type="button" data-shift="-1" '+(i===0?'disabled':'')+'>Move up</button><button class="button secondary small" type="button" data-shift="1" '+(i===slides.length-1?'disabled':'')+'>Move down</button><button class="button secondary small" type="button" data-delete>Remove</button></div></div>').join('')
@@ -537,7 +555,7 @@ function adminSettings(box,s,presets){
    const i=Number(el.dataset.slide)
    el.querySelector('[name=slide-title]').oninput=e=>slides[i].title=e.target.value
    el.querySelector('[name=slide-text]').oninput=e=>slides[i].text=e.target.value
-   el.querySelector('input').onchange=guard(async e=>{if(e.target.files[0])slides[i].image=await readArtwork(e.target.files[0]);drawSlides()})
+   el.querySelector('input').onchange=guard(async e=>{if(e.target.files[0])slides[i].image=await uploadStorefrontImage(e.target.files[0]);drawSlides()})
    el.querySelectorAll('[data-shift]').forEach(b=>b.onclick=()=>{const next=i+Number(b.dataset.shift);[slides[i],slides[next]]=[slides[next],slides[i]];drawSlides()})
    el.querySelector('[data-delete]').onclick=()=>{slides.splice(i,1);drawSlides()}
   })
@@ -574,8 +592,8 @@ function adminCatalogue(box,items){
   const form=modal.querySelector('form')
   form.onsubmit=guard(async e=>{
    e.preventDefault();const d=Object.fromEntries(new FormData(form))
-   if(d.front.size)front=await readArtwork(d.front)
-   if(d.back.size)back=await readArtwork(d.back)
+   if(d.front.size)front=await uploadStorefrontImage(d.front)
+   if(d.back.size)back=await uploadStorefrontImage(d.back)
    const chart=csvRows(d.chart).map(([size,chest,length])=>({size,chest:Number(chest),length:Number(length)}))
    await api('admin/product',{...p,name:d.name,category:d.category,fabric:d.fabric,gsm:Number(d.gsm),shape:d.shape,front:d.clearFront?'':front,back:d.clearBack?'':back,colors:d.colors.split(',').map(x=>x.trim()).filter(Boolean),sizes:d.sizes.split(',').map(x=>x.trim()).filter(Boolean),unit:d.unit,chart,tiers:csvRows(d.tiers).map(row=>row.map(Number)),surcharges:Object.fromEntries(csvRows(d.surcharges)),area:Object.fromEntries(['x','y','w','h','cm'].map(k=>[k,Number(d['area_'+k])])),printFee:Number(d.printFee),sample:form.sample.checked,published:form.published.checked})
    modal.close();await admin();notice('Apparel saved.')
