@@ -1,1 +1,1 @@
-{"name":"common-thread","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test"}}
+{"name":"common-thread","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test","dev":"node server.mjs"}}
