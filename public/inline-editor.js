@@ -7,7 +7,7 @@ export function mountInlineEditor(root,{product,paint,getColor,readArtwork,getDr
  let side='front',selected=null,drag=null,currentColor=getColor()
  let design=getDraft(currentColor)
  root.innerHTML=`
- <div class="inline-editor-stage"><canvas width="300" height="320" aria-label="Editable garment preview" tabindex="0"></canvas><span class="inline-canvas-side" aria-live="polite"></span></div>
+ <div class="inline-editor-stage"><canvas width="600" height="640" aria-label="Editable garment preview" tabindex="0"></canvas><span class="inline-canvas-side" aria-live="polite"></span></div>
  <div class="inline-toolstrip" role="group" aria-label="Scrollable design tools" tabindex="0">
   <button type="button" data-tool="text">Add text</button><button type="button" data-tool="logo">Upload logo</button><button type="button" data-tool="front">Front</button><button type="button" data-tool="back">Back</button>
   <button type="button" data-tool="undo">Undo</button><button type="button" data-tool="redo">Redo</button>

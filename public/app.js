@@ -68,7 +68,9 @@ function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=
  const version=(paintVersions.get(canvas)||0)+1
  paintVersions.set(canvas,version)
  const repaint=()=>{if(paintVersions.get(canvas)===version)paint(canvas,p,color,which,layers,selectedIndex,showArea,showHandles)}
- const ctx=canvas.getContext('2d');ctx.clearRect(0,0,300,320)
+ const ctx=canvas.getContext('2d')
+ ctx.setTransform(canvas.width/300,0,0,canvas.height/320,0,0)
+ ctx.clearRect(0,0,300,320)
  const custom=loadImage(frontSource(p,color,which))
  if(custom?.complete&&custom.naturalWidth){
   const scale=Math.min(300/custom.naturalWidth,320/custom.naturalHeight)
@@ -111,7 +113,7 @@ function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=
   ctx.restore()
  }
 }
-const canvas=(label='Garment preview')=>'<canvas width="300" height="320" role="img" aria-label="'+label+'"></canvas>'
+const canvas=(label='Garment preview')=>'<canvas width="600" height="640" role="img" aria-label="'+label+'"></canvas>'
 function setBrand(){
  document.documentElement.dataset.theme=settings.theme||'Foundry'
  document.title=(settings.name||'PrintHub')+' — Bulk Apparel Studio'
