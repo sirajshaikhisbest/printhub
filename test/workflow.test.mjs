@@ -188,7 +188,9 @@ test('all listed colors have front and back image sources across product and edi
  for(const id of ['style-5','style-6','style-10','style-11','style-12','style-14','style-19','style-25']){
   const product=seedProducts.find(p=>p.id===id)
   for(const color of product.colors){
-   assert.equal(garmentPhoto(product,color,'front',{editable:true}).source,collectionImages(product,color).front)
+   const front=garmentPhoto(product,color,'front',{editable:true}).source
+   assert.equal(front,collectionImages(product,color).front)
+   assert.match(front,/\?v=2$/)
   }
  }
  const redVneck=garmentPhoto(seedProducts[1],'red','back',{editable:true})

@@ -20,7 +20,8 @@ export function collectionImages(product,color){
  const hasVariantFit=(product.id==='style-1'&&roundNeckVariants.has(color))||
   (['style-6','style-25'].includes(product.id)&&color!==baseColor)
  const fit=product.id==='style-19'?null:color===baseColor?folder+'fit.webp':hasVariantFit?path+'fit.webp':null
- return {front:path+'front.webp',back:path+'back.webp',detail:path+'detail.webp',...(fit?{fit}:{})}
+ const revision=matchingFlatLays.has(product.id)?'?v=2':''
+ return {front:path+'front.webp'+revision,back:path+'back.webp'+revision,detail:path+'detail.webp'+revision,...(fit?{fit}:{})}
 }
 
 export function garmentPhoto(product,color,side,{editable=false}={}){
