@@ -251,7 +251,7 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
 .showroom-scroll{align-self:center;width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#ab947870 #211a16;overscroll-behavior-inline:contain;scroll-snap-type:x proximity}
 .showroom-track{position:relative;perspective:950px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(135px,1fr);align-items:start;width:min(1390px,100%);min-width:850px;margin:auto;padding:37px 5% 42px;gap:0}
 .showroom-rail{position:absolute;height:clamp(6px,.7vw,10px);top:34px;left:3%;right:3%;border-radius:20px;background:linear-gradient(#9b8e7e,#494038 30%,#191310 85%);box-shadow:0 8px 12px #0f0b08ad}
-.showroom-garment{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:10px;height:clamp(190px,34vw,390px);width:100%;padding:4px 0 0;border:0;background:none;color:#fff5e6;cursor:pointer;scroll-snap-align:center;transform:rotateY(-10deg);transform-origin:center top;transition:transform .48s cubic-bezier(.2,.65,.3,1),opacity .28s;filter:drop-shadow(5px 14px 12px #100b08a0)}
+.showroom-garment{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:10px;height:clamp(190px,34vw,390px);width:100%;padding:4px 0 0;border:0;background:none;color:#fff5e6;cursor:pointer;scroll-snap-align:center;transform:rotateY(-10deg);transform-origin:center top;transition:transform .48s cubic-bezier(.2,.65,.3,1),opacity .28s}
 .showroom-garment img,.showroom-garment canvas{width:100%;height:100%;min-height:0;object-fit:contain;object-position:50% 0}
 .showroom-hook{position:absolute;top:-6px;left:calc(50% - 4px);width:8px;height:15px;border:2px solid #bbab90;border-bottom:0;border-radius:6px 6px 0 0;z-index:-1}
 .showroom-label{max-width:100%;padding:3px 6px;background:#1a130f9c;border-radius:3px;font-size:.76rem;font-weight:700;text-align:center}
@@ -348,10 +348,8 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
 .collection-views{padding:3px 0}
 .collection-views:empty{display:none}
 
-.rack-filters{position:absolute;pointer-events:none}
 .showroom-garment{height:auto;grid-template-rows:auto auto;align-content:start;gap:6px}
 .showroom-garment img,.showroom-garment canvas{height:auto;aspect-ratio:1/1.10;object-position:center top}
-.showroom-garment img[src*="/rack.webp"]{filter:url(#rack-edge-clean)}
 .showroom-label{margin-top:0}
 @media(max-width:650px){
  .showroom-track{padding-bottom:20px}
