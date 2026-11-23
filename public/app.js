@@ -64,7 +64,7 @@ function loadImage(src){
  if(!imageCache.has(src)){const img=new Image();img.src=src;imageCache.set(src,img)}
  return imageCache.get(src)
 }
-const frontSource=(product,color,which)=>product[which]||(which==='front'&&product.colors?.[0]===color?stockPhoto(product):'')
+const frontSource=(product,color,which)=>product[which]||(which==='front'&&product.colors?.[0]===color?stockPhoto(product).replace('/catalogue/','/blank/'):'')
 async function preparePreview(product,color,which,layers){
  const sources=[frontSource(product,color,which),...layers.filter(x=>x.kind==='image').map(x=>x.src)]
  await Promise.all(sources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
@@ -151,7 +151,7 @@ function home(){
  document.body.classList.add('storefront')
  const starterImages={'/images/product-1.webp':'/images/hero-waffle.webp','/images/product-3.webp':'/images/hero-team.webp'}
  const slides=(settings.slides||[]).map(slide=>({...slide,image:starterImages[slide.image]||slide.image}))
- main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="hero-art"></div><div class="intro"><div class="eyebrow"><span></span> Custom apparel, built for bulk</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Find the right fit for your team. Final specifications and availability are confirmed with your quote.</p></div><div class="row"><button class="button secondary" id="finder">Find a design</button><button class="button secondary" id="compare">Compare apparel</button></div></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
+ main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="hero-art"></div><div class="intro"><div class="eyebrow"><span></span> Custom apparel, built for bulk</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Explore the collection, customize your own or buy styles marked ready to order.</p></div><div class="row"><button class="button secondary" id="finder">Find a design</button><button class="button secondary" id="compare">Compare apparel</button></div></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
  let index=0,frame=0
  const hero=main.querySelector('.hero')
  const art=hero.querySelectorAll('.hero-art')
@@ -182,7 +182,7 @@ function home(){
   const cards=main.querySelector('#cards')
   cards.innerHTML=list.length?list.map(p=>{
    const photo=p.front||stockPhoto(p)
-   return '<article class="card"><a class="photo" href="/product/'+esc(p.id)+'" aria-label="View '+esc(p.name)+'">'+(photo?'<img loading="lazy" alt="'+esc(p.name)+'" src="'+esc(photo)+'">':canvas(esc(p.name)))+'</a><div class="details"><a href="/product/'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3></a><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM</p><div class="row">'+p.colors.slice(0,5).map(c=>'<span class="swatch" title="'+esc(c)+'" style="background:'+safeColor(c)+'"></span>').join('')+'</div><div class="row"><a class="help" href="/product/'+esc(p.id)+'#sizes">Size chart</a><a class="button small" href="/studio?product='+esc(p.id)+'">Customize</a></div></div></article>'
+   return '<article class="card"><a class="photo" href="/product/'+esc(p.id)+'" aria-label="View '+esc(p.name)+'">'+(photo?'<img loading="lazy" alt="'+esc(p.name)+'" src="'+esc(photo)+'">':canvas(esc(p.name)))+'</a><div class="details">'+(p.retail?.enabled?'<p class="retail-price">Ready to order · '+money(p.retail.price)+'</p>':'')+'<a href="/product/'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3></a><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM</p><div class="row">'+p.colors.slice(0,5).map(c=>'<span class="swatch" title="'+esc(c)+'" style="background:'+safeColor(c)+'"></span>').join('')+'</div><div class="row"><a class="help" href="/product/'+esc(p.id)+'#sizes">Size chart</a><a class="button small" href="/studio?product='+esc(p.id)+'">Customize</a></div></div></article>'
   }).join(''):'<p>No styles match your search.</p>'
   cards.querySelectorAll('.card').forEach((card,i)=>paint(card.querySelector('canvas'),list[i],list[i].colors[0]))
  }
@@ -229,7 +229,8 @@ function productPage(){
  main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(p.category)+'</div><h1>'+esc(p.name)+'</h1><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM'+'</p></div><div class="studio-layout"><div class="panel stack"><div class="stage">'+canvas()+'</div><label>Colour<select id="product-color">'+options(p.colors,p.colors[0])+'</select></label><a class="button" id="customize" href="/studio?product='+esc(p.id)+'">Customize this style</a></div><div class="stack"><div class="panel stack"><h3>Bulk pricing</h3><div class="table-scroll"><table><thead><tr><th>Minimum pieces</th><th>Base / piece</th></tr></thead><tbody>'+p.tiers.map(([n,r])=>'<tr><td>'+n+'+</td><td>'+money(r)+'</td></tr>').join('')+'</tbody></table></div><label>Quantity<input id="estimate-count" type="number" min="1" value="'+p.tiers[0][0]+'"></label><p id="product-estimate"></p><p class="help">'+'Your final quote is confirmed on WhatsApp.</p></div><div class="panel stack" id="sizes"><h3>Size chart</h3>'+chart(p)+'</div></div></div></section>'
  const color=main.querySelector('#product-color')
  const update=()=>{
-  paint(main.querySelector('canvas'),p,color.value)
+  const productArt=color.value===p.colors[0]?{...p,front:p.front||stockPhoto(p)}:p
+  paint(main.querySelector('canvas'),productArt,color.value)
   main.querySelector('#customize').href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(color.value)
   const count=Math.max(0,Number(main.querySelector('#estimate-count').value)||0)
   const result=quote([{product:p.id,color:color.value,quantities:{x:count}}],products)[0]
@@ -332,6 +333,75 @@ function templateModal(){
   side=target;selected=l.design[target].length-1;modal.close();persist();studio()
  }
 }
+function jerseyLayers(values,area){
+ const x=area.x+area.w/2
+ const at=(text,position,size,slot)=>textLayer(text,{x,y:area.y+area.h*position,width:area.w*.85,height:area.h*size,fill:values.colour,font:'Arial',slot})
+ return {front:[at(values.team,.26,.13,'team-name')],back:[at(values.player,.25,.13,'player-name'),at(values.number,.58,.32,'player-number')]}
+}
+function jerseyModal(){
+ const line=current(),p=editProduct(),area=p.area||placement
+ const slot=key=>[...line.design.front,...line.design.back].find(layer=>layer.slot===key)
+ modalOpen('Jersey name, number & logo','<form class="stack"><div class="columns"><label>Team or club<input name="team" required maxlength="50" value="'+esc(slot('team-name')?.text||'')+'"></label><label>Player name<input name="player" required maxlength="40" value="'+esc(slot('player-name')?.text||'')+'"></label></div><div class="columns"><label>Jersey number<input name="number" required pattern="[0-9]{1,3}" inputmode="numeric" value="'+esc(slot('player-number')?.text||'10')+'"></label><label>Print colour<input name="colour" type="color" value="'+esc(slot('player-name')?.fill||'#ffffff')+'"></label></div><label>Team logo (optional)<input name="teamLogo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="columns"><div class="stage">'+canvas('Front team preview')+'</div><div class="stage">'+canvas('Back jersey preview')+'</div></div><button class="button">Apply editable jersey design</button></form>')
+ const form=modal.querySelector('form'),canvases=form.querySelectorAll('canvas')
+ let logo=slot('team-logo')||null
+ function design(){
+  const l=jerseyLayers(Object.fromEntries(new FormData(form)),area)
+  if(logo)l.front.push(logo)
+  return l
+ }
+ function draw(){
+  const l=design()
+  paint(canvases[0],p,line.color,'front',l.front);paint(canvases[1],p,line.color,'back',l.back)
+ }
+ form.oninput=draw
+ form.querySelector('[name=teamLogo]').onchange=guard(async event=>{
+  const file=event.target.files[0]
+  if(!file)return
+  const src=await readArtwork(file),img=loadImage(src);await img.decode()
+  const scale=Math.min(area.w*.54/img.naturalWidth,area.h*.38/img.naturalHeight)
+  logo={kind:'image',slot:'team-logo',src,x:area.x+area.w/2,y:area.y+area.h*.6,width:img.naturalWidth*scale,height:img.naturalHeight*scale,rotation:0}
+  draw()
+ })
+ form.onsubmit=e=>{
+  e.preventDefault();checkpoint();const l=design()
+  for(const view of ['front','back'])line.design[view]=[...line.design[view].filter(a=>!['team-name','team-logo','player-name','player-number'].includes(a.slot)),...l[view]]
+  side='back';selected=line.design.back.length-1;modal.close();persist();studio()
+ }
+ draw()
+}
+function rosterPreview(line,p){
+ if(!line.design.back.some(a=>a.slot==='player-name'||a.slot==='player-number')){notice('Apply the jersey names and numbers template first.');return}
+ modalOpen('Preview individual jerseys','<div class="stack"><label>Player<select id="roster-preview-player">'+line.people.map((person,i)=>'<option value="'+i+'">'+esc((person.name||'Player '+(i+1))+' · '+person.size+(person.number?' · #'+person.number:''))+'</option>').join('')+'</select></label><div class="stage">'+canvas('Personalized jersey back')+'</div></div>')
+ const selector=modal.querySelector('select'),surface=modal.querySelector('canvas')
+ const draw=()=>{
+  const person=line.people[Number(selector.value)]
+  const layers=line.design.back.map(a=>a.slot==='player-name'?{...a,text:person.name}:a.slot==='player-number'?{...a,text:person.number}:a)
+  paint(surface,p,line.color,'back',layers)
+ }
+ selector.onchange=draw;draw()
+}
+function editRoster(line,p){
+ const rows=line.people.length?clone(line.people):[{size:p.sizes[0],name:'',number:''}]
+ modalOpen('Team roster','<form class="stack"><p>Add each player’s size, name and number. Saving recalculates quantities for this item.</p><div class="table-scroll"><table><thead><tr><th>Size</th><th>Name</th><th>Number</th><th></th></tr></thead><tbody></tbody></table></div><div class="row"><button type="button" id="add-player" class="button secondary small">Add player</button><button class="button">Save roster</button></div></form>')
+ const form=modal.querySelector('form'),table=form.querySelector('tbody')
+ function redraw(){
+  table.innerHTML=rows.map((person,i)=>'<tr><td><select aria-label="Player '+(i+1)+' size">'+options(p.sizes,person.size)+'</select></td><td><input aria-label="Player '+(i+1)+' name" maxlength="40" value="'+esc(person.name)+'"></td><td><input aria-label="Player '+(i+1)+' number" inputmode="numeric" pattern="[0-9]{0,3}" maxlength="3" value="'+esc(person.number)+'"></td><td><button type="button" class="button secondary small" aria-label="Remove player '+(i+1)+'">Remove</button></td></tr>').join('')
+  Array.from(table.rows).forEach((row,i)=>{
+   const [size,name,number]=row.querySelectorAll('select,input')
+   size.onchange=()=>rows[i].size=size.value
+   name.oninput=()=>rows[i].name=name.value
+   number.oninput=()=>rows[i].number=number.value
+   row.querySelector('button').onclick=()=>{rows.splice(i,1);redraw()}
+  })
+ }
+ form.querySelector('#add-player').onclick=()=>{if(rows.length>=10000)return notice('The roster supports up to 10,000 players.');rows.push({size:p.sizes[0],name:'',number:''});redraw();table.rows[table.rows.length-1].querySelector('input').focus()}
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(!rows.length){notice('Add at least one player.');return}
+  checkpoint();attachPeople(line,p,rows);modal.close();studio()
+ }
+ redraw()
+}
 function csvRows(source){
  const rows=[];let row=[],field='',quoted=false
  for(let i=0;i<source.length;i++){
@@ -352,7 +422,7 @@ function studio(){
  const l=current(),p=editProduct()
  if(!products.some(x=>x.id===l.product)){draft.lines[active]=makeLine(p);return studio()}
  const layers=l.design[side],selectedLayer=layers[selected]
- main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(settings.name)+' Studio</div><h1>Make it yours.</h1><p>Design front and back, then build your bulk size mix.</p><button class="button secondary small" style="margin-top:12px" id="custom-request">Request a custom design</button></div><div class="studio-layout"><div class="panel stack"><div class="row"><button class="pill" data-side="front" aria-pressed="'+(side==='front')+'">Front</button><button class="pill" data-side="back" aria-pressed="'+(side==='back')+'">Back</button><button class="button secondary small" id="size-chart">Size chart</button></div><div class="stage">'+canvas()+'</div><div class="row studio-edit-bar"><button class="button secondary small" id="studio-undo">Undo</button><button class="button secondary small" id="studio-redo">Redo</button><button class="button secondary small" id="add-text">Add text</button><button class="button secondary small" id="upload">Upload logo</button><button class="button secondary small" id="template">Templates</button><button class="button secondary small" id="preview-download">Download preview</button><input type="file" accept="image/png,image/jpeg,image/webp" id="art-upload" hidden></div><div id="layer-tools"></div><div id="quality" class="warn"></div></div><div class="stack"><div class="panel stack"><h3>Apparel in this enquiry</h3><div class="row" id="line-tabs">'+draft.lines.map((a,i)=>'<button class="pill" data-line="'+i+'" aria-pressed="'+(i===active)+'">'+esc(products.find(x=>x.id===a.product)?.name||'Unavailable')+' · '+esc(a.color)+'</button>').join('')+'</div><div class="columns"><label>Style<select id="style">'+products.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Colour<select id="color">'+options(p.colors,l.color)+'</select></label></div><div class="row"><button class="button secondary small" id="add-line">Add another item</button><button class="button secondary small" id="copy-line">Duplicate design</button>'+(draft.lines.length>1?'<button class="button secondary small" id="remove-line">Remove item</button>':'')+'</div></div><div class="panel stack"><h3>Bulk size mix</h3><div class="table-scroll"><table><thead><tr><th>Colour</th>'+p.sizes.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+draft.lines.map((a,i)=>a.product===p.id?'<tr><td>'+esc(a.color)+'</td>'+p.sizes.map(s=>'<td><input aria-label="'+esc(a.color+' '+s+' quantity')+'" type="number" min="0" max="100000" step="1" data-qty="'+i+'" data-size="'+esc(s)+'" value="'+(a.quantities[s]||0)+'"></td>').join('')+'</tr>':'').join('')+'</tbody></table></div><div class="row"><button class="button secondary small" id="csv">Import names / numbers</button><button class="button secondary small" id="group">Create group link</button><input type="file" accept=".csv,text/csv" id="csv-file" hidden></div><p class="help">'+(l.people.length?l.people.length+' personalisation entries attached. <button class="button secondary small" id="clear-people">Clear</button>':'Optional CSV columns: size, name, number.')+'</p></div><div class="panel stack"><h3>Live estimate</h3><div id="price"></div><p class="help">Estimate only. Final print charges, delivery and applicable tax are confirmed in your quote.</p><div class="row"><button class="button secondary small" id="save-draft">Save to account</button><button class="button" id="enquire">Request quote</button></div></div></div></div></section>'
+ main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(settings.name)+' Studio</div><h1>Make it yours.</h1><p>Design front and back, then build your bulk size mix.</p><button class="button secondary small" style="margin-top:12px" id="custom-request">Request a custom design</button></div><div class="studio-layout"><div class="panel stack"><div class="row"><button class="pill" data-side="front" aria-pressed="'+(side==='front')+'">Front</button><button class="pill" data-side="back" aria-pressed="'+(side==='back')+'">Back</button><button class="button secondary small" id="size-chart">Size chart</button></div><div class="stage">'+canvas()+'</div><div class="row studio-edit-bar"><button class="button secondary small" id="studio-undo">Undo</button><button class="button secondary small" id="studio-redo">Redo</button><button class="button secondary small" id="add-text">Add text</button><button class="button secondary small" id="upload">Upload logo</button><button class="button secondary small" id="template">Templates</button><button class="button secondary small" id="jersey-editor">Jersey names &amp; numbers</button><button class="button secondary small" id="preview-download">Download preview</button><input type="file" accept="image/png,image/jpeg,image/webp" id="art-upload" hidden></div><div id="layer-tools"></div><div id="quality" class="warn"></div></div><div class="stack"><div class="panel stack"><h3>Apparel in this enquiry</h3><div class="row" id="line-tabs">'+draft.lines.map((a,i)=>'<button class="pill" data-line="'+i+'" aria-pressed="'+(i===active)+'">'+esc(products.find(x=>x.id===a.product)?.name||'Unavailable')+' · '+esc(a.color)+'</button>').join('')+'</div><div class="columns"><label>Style<select id="style">'+products.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Colour<select id="color">'+options(p.colors,l.color)+'</select></label></div><div class="row"><button class="button secondary small" id="add-line">Add another item</button><button class="button secondary small" id="copy-line">Duplicate design</button>'+(draft.lines.length>1?'<button class="button secondary small" id="remove-line">Remove item</button>':'')+'</div></div><div class="panel stack"><h3>Bulk size mix</h3><div class="table-scroll"><table><thead><tr><th>Colour</th>'+p.sizes.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+draft.lines.map((a,i)=>a.product===p.id?'<tr><td>'+esc(a.color)+'</td>'+p.sizes.map(s=>'<td><input aria-label="'+esc(a.color+' '+s+' quantity')+'" type="number" min="0" max="100000" step="1" data-qty="'+i+'" data-size="'+esc(s)+'" value="'+(a.quantities[s]||0)+'"></td>').join('')+'</tr>':'').join('')+'</tbody></table></div><div class="row"><button class="button secondary small" id="roster-editor">Edit team roster</button><button class="button secondary small" id="csv">Import names / numbers</button><button class="button secondary small" id="group">Create group link</button><input type="file" accept=".csv,text/csv" id="csv-file" hidden></div><p class="help">'+(l.people.length?l.people.length+' personalisation entries attached. <button class="button secondary small" id="preview-roster">Preview jerseys</button> <button class="button secondary small" id="clear-people">Clear</button>':'Optional CSV columns: size, name, number.')+'</p></div><div class="panel stack"><h3>Live estimate</h3><div id="price"></div><p class="help">Estimate only. Final print charges, delivery and applicable tax are confirmed in your quote.</p><div class="row"><button class="button secondary small" id="save-draft">Save to account</button><button class="button" id="enquire">Request quote</button></div></div></div></div></section>'
  function status(){
   const prices=quote(draft.lines,products)
   const complete=prices.every(r=>r.count>0&&r.rate!==null)
@@ -384,6 +454,19 @@ function studio(){
   controls.className='row layer-commands'
   controls.innerHTML='<button type="button" class="button secondary small" data-layer-command="back" '+(selected===0?'disabled':'')+'>Send backward</button><button type="button" class="button secondary small" data-layer-command="front" '+(selected===layers.length-1?'disabled':'')+'>Bring forward</button><button type="button" class="button secondary small" data-layer-command="duplicate">Duplicate layer</button><button type="button" class="button secondary small" data-layer-command="centre">Centre in print area</button>'
   tool.append(controls)
+  if(selectedLayer.kind==='image'){
+   const replace=document.createElement('label')
+   replace.innerHTML='Replace selected logo<input type="file" accept="image/png,image/jpeg,image/webp">'
+   tool.append(replace)
+   replace.querySelector('input').onchange=guard(async e=>{
+    const src=await readArtwork(e.target.files[0]),img=loadImage(src);await img.decode()
+    if(current()!==l||!l.design[side].includes(selectedLayer))return
+    checkpoint()
+    const scale=Math.min(selectedLayer.width/img.naturalWidth,selectedLayer.height/img.naturalHeight)
+    selectedLayer.src=src;selectedLayer.width=img.naturalWidth*scale;selectedLayer.height=img.naturalHeight*scale
+    persist();studio()
+   })
+  }
   controls.querySelectorAll('button').forEach(b=>b.onclick=()=>{
    checkpoint()
    const command=b.dataset.layerCommand
@@ -428,6 +511,9 @@ function studio(){
  bind('#size-chart','onclick',()=>modalOpen(p.name+' size chart',chart(p)))
  bind('#add-text','onclick',()=>{checkpoint();layers.push(textLayer());selected=layers.length-1;persist();studio();main.querySelector('#layer-text')?.select()})
  bind('#template','onclick',templateModal)
+ bind('#jersey-editor','onclick',jerseyModal)
+ bind('#preview-roster','onclick',()=>rosterPreview(l,p))
+ bind('#roster-editor','onclick',()=>editRoster(l,p))
  bind('#custom-request','onclick',createCustom)
  bind('#upload','onclick',()=>main.querySelector('#art-upload').click())
  bind('#art-upload','onchange',guard(async e=>{
@@ -703,7 +789,17 @@ function adminSettings(box,s,presets){
  })
 }
 function adminCatalogue(box,items){
- box.innerHTML='<div class="owner-heading"><div><h2>Apparel catalogue</h2><p>Manage product visibility, size charts, mockups and bulk rate tiers.</p></div><button class="button" id="new-product">Add apparel</button></div><div class="panel stack"><div class="columns triple"><label>Find a style<input id="catalogue-search" type="search" placeholder="Style, fabric or category"></label><label>Category<select id="catalogue-category">'+options(['All categories',...new Set(items.map(p=>p.category))])+'</select></label><label>Visibility<select id="catalogue-visibility">'+options(['All products','Published','Hidden'])+'</select></label></div><p id="catalogue-count" class="help"></p><div class="table-scroll" id="catalogue-table"></div></div>'
+ box.innerHTML='<div class="owner-heading"><div><h2>Apparel catalogue</h2><p>Manage product visibility, size charts, mockups and bulk rate tiers.</p></div><div class="row"><button class="button secondary" id="bulk-products" disabled>Bulk update</button><button class="button" id="new-product">Add apparel</button></div></div><div class="panel stack"><div class="columns triple"><label>Find a style<input id="catalogue-search" type="search" placeholder="Style, fabric or category"></label><label>Category<select id="catalogue-category">'+options(['All categories',...new Set(items.map(p=>p.category))])+'</select></label><label>Visibility<select id="catalogue-visibility">'+options(['All products','Published','Hidden'])+'</select></label></div><p id="catalogue-count" class="help"></p><div class="table-scroll" id="catalogue-table"></div></div>'
+ const selected=new Set()
+ const bulk=box.querySelector('#bulk-products')
+ function bulkLabel(){bulk.disabled=!selected.size;bulk.textContent=selected.size?'Bulk update ('+selected.size+')':'Bulk update'}
+ bulk.onclick=()=>{
+  modalOpen('Update '+selected.size+' styles','<form class="stack"><label>Visibility<select name="visibility"><option value="keep">Keep current visibility</option><option value="publish">Publish selected</option><option value="hide">Hide selected</option></select></label>'+field('percentage','Rate adjustment (%)','number',0,'min="-90" max="1000" step=".01"')+'<p class="help">Applies to existing bulk tiers and ready-to-buy prices.</p>'+submit('Apply to '+selected.size+' styles')+'</form>')
+  modal.querySelector('form').onsubmit=guard(async e=>{
+   e.preventDefault();const r=await api('admin/products-bulk',{...Object.fromEntries(new FormData(e.currentTarget)),ids:[...selected]})
+   modal.close();await admin();notice(r.count+' styles updated.')
+  })
+ }
  box.querySelector('#new-product').onclick=()=>editItem()
  function draw(){
   const search=box.querySelector('#catalogue-search').value.toLowerCase().trim()
@@ -712,7 +808,12 @@ function adminCatalogue(box,items){
   const list=items.filter(p=>(!search||[p.name,p.category,p.fabric].some(v=>String(v||'').toLowerCase().includes(search)))&&(category==='All categories'||p.category===category)&&(visibility==='All products'||p.published===(visibility==='Published')))
   box.querySelector('#catalogue-count').textContent=list.length+' of '+items.length+' styles'
   const table=box.querySelector('#catalogue-table')
-  table.innerHTML=list.length?'<table><thead><tr><th>Style</th><th>Category</th><th>Sizes</th><th>Tier entry</th><th>Visibility</th><th>Actions</th></tr></thead><tbody>'+list.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong><br><span class="help">'+esc(p.fabric)+'</span></td><td>'+esc(p.category)+'</td><td>'+p.sizes.length+'</td><td>'+p.tiers[0][0]+'+ · '+money(p.tiers[0][1])+'</td><td><span class="owner-chip">'+(p.published?'Published':'Hidden')+'</span></td><td><div class="row"><button class="button secondary small" data-edit="'+esc(p.id)+'">Edit</button><button class="button secondary small" data-copy="'+esc(p.id)+'">Duplicate</button></div></td></tr>').join('')+'</tbody></table>':'<p class="owner-empty">No apparel matches these filters.</p>'
+  table.innerHTML=list.length?'<table><thead><tr><th scope="col">Select</th><th>Style</th><th>Category</th><th>Sizes</th><th>Tier entry</th><th>Visibility</th><th>Actions</th></tr></thead><tbody>'+list.map(p=>'<tr><td><input type="checkbox" data-select="'+esc(p.id)+'" aria-label="Select '+esc(p.name)+'" '+(selected.has(p.id)?'checked':'')+'></td><td><strong>'+esc(p.name)+'</strong><br><span class="help">'+esc(p.fabric)+'</span></td><td>'+esc(p.category)+'</td><td>'+p.sizes.length+'</td><td>'+p.tiers[0][0]+'+ · '+money(p.tiers[0][1])+'</td><td><span class="owner-chip">'+(p.published?'Published':'Hidden')+'</span></td><td><div class="row"><button class="button secondary small" data-edit="'+esc(p.id)+'">Edit</button><button class="button secondary small" data-copy="'+esc(p.id)+'">Duplicate</button></div></td></tr>').join('')+'</tbody></table>':'<p class="owner-empty">No apparel matches these filters.</p>'
+  table.querySelectorAll('[data-select]').forEach(input=>input.onchange=()=>{
+   if(input.checked)selected.add(input.dataset.select)
+   else selected.delete(input.dataset.select)
+   bulkLabel()
+  })
   table.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editItem(items.find(p=>p.id===b.dataset.edit)))
   table.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const source=items.find(p=>p.id===b.dataset.copy);editItem({...source,id:undefined,name:source.name+' copy',published:false})})
  }

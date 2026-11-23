@@ -152,3 +152,17 @@ test('retail checkout uses server prices and support activity stays role scoped'
  assert.equal((await call('support',undefined,customer.session)).tickets[0].replies[0].message,'Reviewed')
  assert.ok((await call('admin/audit',undefined,owner.session)).entries.some(x=>x.event==='Updated support request'))
 })
+
+test('bulk catalogue edits adjust only selected styles and preserve unrelated listings',async()=>{
+ const call=fixture()
+ const owner=await call('auth/login',{email:env.PRINTHUB_ADMIN_EMAIL,password:env.PRINTHUB_ADMIN_PASSWORD})
+ const id=seedProducts[0].id
+ assert.equal((await call('admin/products-bulk',{ids:[id],visibility:'hide',percentage:10})).status,401)
+ const changed=await call('admin/products-bulk',{ids:[id],visibility:'hide',percentage:10},owner.session)
+ assert.equal(changed.count,1)
+ const catalogue=await call('catalogue')
+ assert.equal(catalogue.products.length,seedProducts.length-1)
+ assert.deepEqual(catalogue.products[0].tiers,seedProducts[1].tiers)
+ const all=await call('admin',undefined,owner.session)
+ assert.equal(all.products[0].tiers[0][1],273.9)
+})

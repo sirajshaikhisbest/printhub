@@ -52,7 +52,7 @@ function checkedLines(input,products,{draft=false}={}){
     artworkBytes+=src.length
     if(artworkBytes>1250000)fail('Combined artwork is too large. Use smaller image files.')
     const bounded=(v,lo,hi,def)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):def
-    return {kind:a.kind,src,text:text(a.text,180),x:bounded(a.x,0,300,150),y:bounded(a.y,0,320,140),width:bounded(a.width,10,300,90),height:bounded(a.height,8,300,40),rotation:bounded(a.rotation,-180,180,0),fill:/^#[\da-f]{6}$/i.test(a.fill)?a.fill:'#ffffff',font:['Arial','Georgia','Courier New'].includes(a.font)?a.font:'Arial'}
+    return {kind:a.kind,src,text:text(a.text,180),slot:['player-name','player-number','team-name','team-logo'].includes(a.slot)?a.slot:undefined,x:bounded(a.x,0,300,150),y:bounded(a.y,0,320,140),width:bounded(a.width,10,300,90),height:bounded(a.height,8,300,40),rotation:bounded(a.rotation,-180,180,0),fill:/^#[\da-f]{6}$/i.test(a.fill)?a.fill:'#ffffff',font:['Arial','Georgia','Courier New'].includes(a.font)?a.font:'Arial'}
    })
   }
   const people=(Array.isArray(l.people)?l.people:[]).slice(0,10000).map(x=>({size:text(x.size,30),name:text(x.name,80),number:text(x.number,12)}))
@@ -262,6 +262,19 @@ export async function api(req,db,env={}){
     next.logo=await storePublicImage(db,next.logo)
     next.slides=await Promise.all(next.slides.map(async slide=>({...slide,image:await storePublicImage(db,slide.image)})))
     await db.put('settings',next);await audit('Updated store settings','');return json({settings:next})
+   }
+   if(route[1]==='products-bulk'){
+    const ids=new Set(Array.isArray(d.ids)?d.ids.slice(0,100):[])
+    if(!ids.size||[...ids].some(id=>!products.some(p=>p.id===id)))fail('Select valid catalogue products.')
+    if(!['keep','publish','hide'].includes(d.visibility))fail('Choose a visibility option.')
+    const percentage=Number(d.percentage||0)
+    if(!Number.isFinite(percentage)||percentage< -90||percentage>1000)fail('Price adjustment must be between -90% and 1000%.')
+    if(!percentage&&d.visibility==='keep')fail('Enter a change to apply.')
+    const adjust=price=>Math.round(price*(1+percentage/100)*100)/100
+    const updated=products.map(p=>ids.has(p.id)?{...p,published:d.visibility==='keep'?p.published:d.visibility==='publish',tiers:p.tiers.map(([n,price])=>[n,adjust(price)]),retail:p.retail?.enabled?{...p.retail,price:adjust(p.retail.price)}:p.retail}:p)
+    await db.put('products',updated)
+    await audit('Bulk catalogue update',ids.size+' styles')
+    return json({count:ids.size})
    }
    if(route[1]==='product'){
     const p=productInput(d)
