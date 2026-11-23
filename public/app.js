@@ -726,7 +726,9 @@ const submit=label=>'<button class="button">'+esc(label)+'</button>'
 const ownerPanels=['Overview','Store orders','Catalogue','Settings','Finance & reports','Production board','Custom enquiries','Support','Audit log']
 const ownerGroups=[['Workspace',[0,1,6,5]],['Catalogue',[2]],['Business',[4,7,8]],['Store',[3]]]
 const ownerIcons=['◫','▤','▧','◉','▥','▦','◇','☷','◷']
-let adminTab=0
+const ownerRoutes=['overview','store-orders','catalogue','settings','reports','production','custom-enquiries','support','audit']
+const ownerUrl=index=>index===0?'/admin':'/admin?section='+ownerRoutes[index]
+let adminTab=Math.max(0,ownerRoutes.indexOf(new URLSearchParams(location.search).get('section')))
 async function admin(){
  if(user?.role!=='owner'){
   main.innerHTML='<section class="wrap narrow"><div class="page-title"><h1>Owner sign in.</h1></div><div class="panel"><button class="button">Sign in</button></div></section>'
@@ -735,17 +737,25 @@ async function admin(){
  }
  const result=await api('admin')
  document.body.classList.add('owner-page')
- main.innerHTML='<section class="owner-shell"><aside class="owner-sidebar"><a class="owner-logo" href="/admin"><span>✳</span>'+esc(settings.name)+'</a><p class="owner-sidebar-label">OWNER WORKSPACE</p><button type="button" class="owner-mobile-toggle" aria-expanded="false" aria-controls="owner-nav">Menu</button><nav id="owner-nav" aria-label="Owner navigation">'+ownerGroups.map(([label,indices])=>'<div class="owner-nav-group"><p>'+label+'</p>'+indices.map(i=>'<button type="button" data-admin-tab="'+i+'" aria-current="'+(i===adminTab?'page':'false')+'"><span aria-hidden="true">'+ownerIcons[i]+'</span>'+ownerPanels[i]+'</button>').join('')+'</div>').join('')+'</nav><div class="owner-sidebar-bottom"><a href="/" target="_blank" rel="noopener">View storefront</a><button type="button" id="admin-logout">Sign out</button></div></aside><div class="owner-content"><div class="owner-toolbar"><span>'+esc(ownerPanels[adminTab])+'</span><span class="owner-chip">Owner access</span></div><div class="stack" id="admin-body"></div></div></section>'
+ main.innerHTML='<section class="owner-shell"><aside class="owner-sidebar"><a class="owner-logo" href="/admin"><span>✳</span>'+esc(settings.name)+'</a><p class="owner-sidebar-label">OWNER WORKSPACE</p><nav id="owner-nav" aria-label="Owner navigation">'+ownerGroups.map(([label,indices])=>'<div class="owner-nav-group"><p>'+label+'</p>'+indices.map(i=>'<a href="'+ownerUrl(i)+'" aria-current="'+(i===adminTab?'page':'false')+'"><span aria-hidden="true">'+ownerIcons[i]+'</span>'+ownerPanels[i]+'</a>').join('')+'</div>').join('')+'</nav><div class="owner-sidebar-bottom"><a href="/" target="_blank" rel="noopener">View storefront</a><button type="button" id="admin-logout">Sign out</button></div></aside><div class="owner-drawer-backdrop" hidden></div><div class="owner-content"><div class="owner-toolbar"><button type="button" class="owner-mobile-toggle button secondary small" aria-expanded="false" aria-controls="owner-nav">☰ Admin menu</button><span>'+esc(ownerPanels[adminTab])+'</span><span class="owner-chip">Owner access</span></div><div class="stack" id="admin-body"></div></div></section>'
  const toggle=main.querySelector('.owner-mobile-toggle')
- toggle.onclick=()=>toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'))
- main.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{const tab=Number(b.dataset.adminTab);if(path[1]==='order'&&tab===0){location.href='/admin';return}adminTab=tab;admin().catch(e=>notice(e.message))})
+ const shell=main.querySelector('.owner-shell')
+ const backdrop=main.querySelector('.owner-drawer-backdrop')
+ const drawer=open=>{
+  shell.classList.toggle('drawer-open',open)
+  backdrop.hidden=!open
+  toggle.setAttribute('aria-expanded',String(open))
+ }
+ toggle.onclick=()=>drawer(!shell.classList.contains('drawer-open'))
+ backdrop.onclick=()=>{drawer(false);toggle.focus()}
+ shell.onkeydown=e=>{if(e.key==='Escape'&&shell.classList.contains('drawer-open')){drawer(false);toggle.focus()}}
  main.querySelector('#admin-logout').onclick=guard(async()=>{await api('auth/logout',{});user=null;document.body.classList.remove('owner-page');await admin()})
  const box=main.querySelector('#admin-body')
  if(path[1]==='order'&&path[2]&&adminTab===0)return adminOrder(box,path[2])
  if(adminTab===3)return adminSettings(box,result.settings,result.themes)
  if(adminTab===2)return adminCatalogue(box,result.products)
  const list=result.orders.sort((a,b)=>b.date.localeCompare(a.date))
- const helpers={esc,queue:()=>{adminTab=6;admin().catch(e=>notice(e.message))},exportRows:(name,rows)=>blobDownload(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),name)}
+ const helpers={esc,queue:()=>{location.href=ownerUrl(6)},exportRows:(name,rows)=>blobDownload(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),name)}
  if(adminTab===1||adminTab===6)return ownerQueue(box,list.filter(o=>adminTab===1?o.kind==='retail':o.kind!=='retail'),{...helpers,title:ownerPanels[adminTab]})
  if(adminTab===7)return ownerSupport(box)
  if(adminTab===8)return ownerAudit(box)
@@ -935,6 +945,16 @@ function rack(){
   }
  })
 }
+function studioShortcuts(){
+ const jersey=products.find(p=>p.id==='style-9')||products.find(p=>p.category==='Sportswear')
+ const section=document.createElement('section')
+ section.className='wrap storefront-shortcuts'
+ section.setAttribute('aria-label','Shop and customize')
+ section.innerHTML='<div><h2>Make it your team’s.</h2><p>Start with a logo, a jersey roster or the full apparel collection.</p></div><div class="row"><a class="button" href="/studio">Design with your logo</a>'+(jersey?'<a class="button secondary" href="/studio?product='+encodeURIComponent(jersey.id)+'&amp;edit=jersey">Customize a jersey</a>':'')+'<a class="button secondary" href="#catalogue">Shop apparel</a></div>'
+ const rack=main.querySelector('.showroom')
+ if(rack)rack.after(section)
+ else main.prepend(section)
+}
 async function start(){
  const data=await api('catalogue');products=data.products;settings=data.settings;user=data.user;setBrand();updateCartLink()
  const params=new URLSearchParams(location.search)
@@ -947,14 +967,15 @@ async function start(){
    else{draft.lines.push(makeLine(chosen,color));active=draft.lines.length-1;persist()}
   }else if(draft.lines[Number(params.get('line'))])active=Number(params.get('line'))
   studio()
-  if(params.has('template'))templateModal()
+  if(params.get('edit')==='jersey')jerseyModal()
+  else if(params.has('template'))templateModal()
   if(params.has('review'))notice('Some catalogue specifications changed. Review your reorder before submitting.')
  }else if(path[0]==='product')productPage()
  else if(path[0]==='admin')await admin()
  else if(path[0]==='account')await account()
  else if(path[0]==='cart')cartPage()
  else if(path[0]==='group')await groupPage()
- else if(!path.length){home();rack()}
+ else if(!path.length){home();rack();studioShortcuts()}
  else missing('Page unavailable')
  if(location.hash)requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView())
  if(!path.length){
