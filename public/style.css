@@ -344,3 +344,6 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
  .storefront .showroom{min-height:calc(89svh - 135px)}
  .storefront-shortcuts .button{padding:8px 9px;font-size:.8rem;min-height:37px}
 }
+.collection-photo{width:100%;max-height:580px;object-fit:contain}
+.collection-views{padding:3px 0}
+.collection-views:empty{display:none}

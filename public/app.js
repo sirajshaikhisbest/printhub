@@ -1,3 +1,4 @@
+import {collectionImages,featuredArtwork} from './collection.js'
 import {createHistory} from './studio-history.js'
 import {ownerOverview,ownerQueue,ownerReports,ownerBoard} from './owner-tools.js'
 import {palette,categories,quote} from './data.js'
@@ -13,8 +14,8 @@ const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));ret
 const placement={x:80,y:84,w:140,h:152,cm:32}
 const imageCache=new Map()
 const paintVersions=new WeakMap()
-const stockPhoto=p=>p.id?.match(/^style-(?:[1-9]|1[0-9]|2[0-5])$/)?'/images/catalogue/'+p.id+'.webp':''
-const rackPhoto=p=>['style-1','style-25','style-3','style-4','style-9','style-11'].includes(p.id)?'/images/rack/'+p.id+'.webp':''
+const stockPhoto=p=>collectionImages(p,p.colors?.[0])?.front||(p.id?.match(/^style-(?:[1-9]|1[0-9]|2[0-5])$/)?'/images/catalogue/'+p.id+'.webp':'')
+const rackPhoto=p=>['style-1','style-25','style-3','style-4','style-9','style-11'].includes(p.id)?'/images/collection/'+p.id+'/rack.webp':''
 const clothingPaths={
  tee:'M98 51 L128 40 Q150 53 172 40 L202 51 L262 80 L242 135 L209 121 L211 277 Q150 289 89 277 L91 121 L58 135 L38 80 Z',
  oversized:'M89 48 L128 36 Q150 49 172 36 L211 48 L272 89 L251 147 L219 131 L221 278 Q150 290 79 278 L81 131 L49 147 L28 89 Z',
@@ -64,7 +65,7 @@ function loadImage(src){
  if(!imageCache.has(src)){const img=new Image();img.src=src;imageCache.set(src,img)}
  return imageCache.get(src)
 }
-const frontSource=(product,color,which)=>product[which]||(which==='front'&&product.colors?.[0]===color?stockPhoto(product).replace('/catalogue/','/blank/'):'')
+const frontSource=(product,color,which)=>product[which]||(which==='front'&&product.colors?.[0]===color?(/^style-(?:[1-9]|1[0-9]|2[0-5])$/.test(product.id)?'/images/blank/'+product.id+'.webp':''):'')
 async function preparePreview(product,color,which,layers){
  const sources=[frontSource(product,color,which),...layers.filter(x=>x.kind==='image').map(x=>x.src)]
  await Promise.all(sources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
@@ -149,7 +150,13 @@ function chart(p){
 }
 function home(){
  document.body.classList.add('storefront')
- const starterImages={'/images/product-1.webp':'/images/hero-waffle.webp','/images/product-3.webp':'/images/hero-team.webp'}
+ const starterImages={
+  '/images/hero.webp':'/images/collection/carousel-tees.webp',
+  '/images/product-1.webp':'/images/collection/carousel-knits.webp',
+  '/images/hero-waffle.webp':'/images/collection/carousel-knits.webp',
+  '/images/product-3.webp':'/images/collection/carousel-teams.webp',
+  '/images/hero-team.webp':'/images/collection/carousel-teams.webp'
+ }
  const slides=(settings.slides||[]).map(slide=>({...slide,image:starterImages[slide.image]||slide.image}))
  main.innerHTML='<section class="hero" aria-roledescription="carousel"><div class="hero-art"></div><div class="hero-art"></div><div class="intro"><div class="eyebrow"><span></span> Custom apparel, built for bulk</div><h1></h1><p></p><div class="row"><a class="button" href="/studio">Start designing</a><a class="button secondary" href="#catalogue">Browse apparel</a></div></div><div class="hero-controls"></div></section><section class="highlights"><div class="wrap"><div class="feature"><span>◫</span>Live front & back preview</div><div class="feature"><span>▦</span>Mix sizes and colours</div><div class="feature"><span>◇</span>Quantity-based pricing</div></div></section><section class="wrap section" id="catalogue"><div class="section-head"><div><div class="eyebrow">The catalogue</div><h2>Pick your canvas.</h2><p>Explore the collection, customize your own or buy styles marked ready to order.</p></div><div class="row"><button class="button secondary" id="finder">Find a design</button><button class="button secondary" id="compare">Compare apparel</button></div></div><div class="filters"></div><div class="card-grid" id="cards"></div></section><section class="section wrap" id="process"><div class="eyebrow">How it works</div><h2>From idea to order.</h2><div class="process-grid"><div class="panel"><h3>Choose apparel</h3><p>Compare fabric, fits and sizes, including age-based kids’ charts.</p></div><div class="panel"><h3>Make it yours</h3><p>Upload artwork, customize both sides and add your size breakdown.</p></div><div class="panel"><h3>Request a quote</h3><p>Save the batch, confirm pricing on WhatsApp and approve your artwork before printing.</p></div></div></section><section class="wrap section guide"><div><div class="eyebrow">Buyer’s guide</div><h2>Plan your print.</h2></div><div><details><summary>How do fabric and GSM affect the fit?</summary><p>GSM measures fabric weight per square metre. Compare the garment measurements and fabric alongside GSM when selecting a style.</p></details><details><summary>Which printing method should I choose?</summary><p>Share your artwork, garment and quantities. The final quote can confirm a compatible method for that combination.</p></details><details><summary>Can I combine apparel styles and sizes?</summary><p>Yes. Add each style and design to one enquiry. Each style qualifies for its own volume rate across its colours and sizes.</p></details></div></section>'
  let index=0,frame=0
@@ -228,10 +235,39 @@ function productPage(){
  if(!p)return missing('Product unavailable')
  main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(p.category)+'</div><h1>'+esc(p.name)+'</h1><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM'+'</p></div><div class="studio-layout"><div class="panel stack"><div class="stage">'+canvas()+'</div><label>Colour<select id="product-color">'+options(p.colors,p.colors[0])+'</select></label><a class="button" id="customize" href="/studio?product='+esc(p.id)+'">Customize this style</a></div><div class="stack"><div class="panel stack"><h3>Bulk pricing</h3><div class="table-scroll"><table><thead><tr><th>Minimum pieces</th><th>Base / piece</th></tr></thead><tbody>'+p.tiers.map(([n,r])=>'<tr><td>'+n+'+</td><td>'+money(r)+'</td></tr>').join('')+'</tbody></table></div><label>Quantity<input id="estimate-count" type="number" min="1" value="'+p.tiers[0][0]+'"></label><p id="product-estimate"></p><p class="help">'+'Your final quote is confirmed on WhatsApp.</p></div><div class="panel stack" id="sizes"><h3>Size chart</h3>'+chart(p)+'</div></div></div></section>'
  const color=main.querySelector('#product-color')
+ const photoStage=main.querySelector('.stage')
+ const gallery=document.createElement('div')
+ gallery.className='collection-views row'
+ photoStage.after(gallery)
+ let view='front'
+ function updateGallery(){
+  const images=collectionImages(p,color.value)
+  const sources={
+   front:p.front||images?.front||(color.value===p.colors[0]?stockPhoto(p):''),
+   back:p.back||images?.back,
+   ...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail})
+  }
+  const names={front:'Front',back:'Back',fit:'On model',detail:'Fabric detail'}
+  if(!sources[view])view='front'
+  gallery.innerHTML=Object.keys(names).filter(key=>sources[key]).map(key=>'<button type="button" class="pill" aria-pressed="'+(view===key)+'" data-view="'+key+'">'+names[key]+'</button>').join('')
+  gallery.querySelectorAll('button').forEach(button=>button.onclick=()=>{view=button.dataset.view;updateGallery()})
+  if(sources[view])photoStage.innerHTML='<img class="collection-photo" alt="'+esc(p.name+' — '+names[view])+'" src="'+esc(sources[view])+'">'
+  else{
+   photoStage.innerHTML=canvas()
+   paint(photoStage.querySelector('canvas'),p,color.value)
+  }
+ }
  const update=()=>{
-  const productArt=color.value===p.colors[0]?{...p,front:p.front||stockPhoto(p)}:p
-  paint(main.querySelector('canvas'),productArt,color.value)
-  main.querySelector('#customize').href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(color.value)
+  updateGallery()
+  const customize=main.querySelector('#customize')
+  customize.href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(color.value)
+  main.querySelector('#featured-design')?.remove()
+  if(collectionImages(p,color.value)){
+   const designLink=document.createElement('a')
+   designLink.id='featured-design';designLink.className='button secondary';designLink.textContent='Edit featured design'
+   designLink.href=customize.href+'&featured=1'
+   customize.after(designLink)
+  }
   const count=Math.max(0,Number(main.querySelector('#estimate-count').value)||0)
   const result=quote([{product:p.id,color:color.value,quantities:{x:count}}],products)[0]
   main.querySelector('#product-estimate').textContent=result.rate===null?'Minimum '+result.minimum+' pieces':money(result.rate)+' / piece · '+money(result.total)+' estimated'
@@ -966,6 +1002,19 @@ async function start(){
    if(existing>=0)active=existing
    else{draft.lines.push(makeLine(chosen,color));active=draft.lines.length-1;persist()}
   }else if(draft.lines[Number(params.get('line'))])active=Number(params.get('line'))
+  if(chosen&&params.get('featured')==='1'){
+   const design=featuredArtwork(chosen,current().color)
+   if(design){
+    const original=current()
+    const line=makeLine(chosen,original.color)
+    line.design=design
+    if(original.design.front.length||original.design.back.length){draft.lines.push(line);active=draft.lines.length-1}
+    else draft.lines[active]=line
+    persist()
+    params.delete('featured')
+    window.history.replaceState(null,'',location.pathname+(params.size?'?'+params:''))
+   }
+  }
   studio()
   if(params.get('edit')==='jersey')jerseyModal()
   else if(params.has('template'))templateModal()
