@@ -8,8 +8,6 @@ const styles=[
  ['jersey','#f7e3cd'],['crest','#68574b'],['diamond','#e5dfcb'],['peaks','#d2dbbb'],['diamond','#56614b']
 ]
 const roundNeckVariants=new Set(['olive','cream','navy','red'])
-const authoredEditorFronts=new Set(['style-2','style-4'])
-const matchingFlatLays=new Set(['style-5','style-6','style-10','style-11','style-12','style-14','style-19','style-25'])
 const seededStyles=new Map(seedProducts.map(product=>[product.id,product.colors[0]]))
 
 export function collectionImages(product,color){
@@ -20,22 +18,15 @@ export function collectionImages(product,color){
  const hasVariantFit=(product.id==='style-1'&&roundNeckVariants.has(color))||
   (['style-6','style-25'].includes(product.id)&&color!==baseColor)
  const fit=product.id==='style-19'?null:color===baseColor?folder+'fit.webp':hasVariantFit?path+'fit.webp':null
- const revision=matchingFlatLays.has(product.id)?'?v=2':''
+ const revision='?v=3'
  return {front:path+'front.webp'+revision,back:path+'back.webp'+revision,detail:path+'detail.webp'+revision,...(fit?{fit}:{})}
 }
 
-export function garmentPhoto(product,color,side,{editable=false}={}){
+export function garmentPhoto(product,color,side){
  const baseColor=seededStyles.get(product.id)
  const upload=product[side]
- const images=collectionImages(product,color)
  if(upload&&(color===product.colors?.[0]||!baseColor))return {source:upload,reference:color!==product.colors?.[0]}
- if(!images)return {source:'',reference:false}
- if(!editable||side==='back')return {source:images[side],reference:false}
- if(product.id==='style-1'){
-  return {source:'/images/collection/style-1/blank-'+color+'.webp',reference:false}
- }
- if(matchingFlatLays.has(product.id)||(authoredEditorFronts.has(product.id)&&color!==baseColor))return {source:images.front,reference:false}
- return {source:images.front.replace(/front\.webp$/,'editor.webp'),reference:false}
+ return {source:collectionImages(product,color)?.[side]||'',reference:false}
 }
 
 export function featuredArtwork(product,color){

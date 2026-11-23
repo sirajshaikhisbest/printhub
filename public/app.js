@@ -58,7 +58,7 @@ function loadImage(src){
  if(!imageCache.has(src)){const img=new Image();img.src=src;imageCache.set(src,img)}
  return imageCache.get(src)
 }
-const frontSource=(product,color,which)=>garmentPhoto(product,color,which,{editable:true}).source
+const frontSource=(product,color,which)=>garmentPhoto(product,color,which).source
 async function preparePreview(product,color,which,layers){
  const sources=[frontSource(product,color,which),...layers.filter(x=>x.kind==='image').map(x=>x.src)]
  await Promise.all(sources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
@@ -242,9 +242,8 @@ function productPage(){
  photoTab.onclick=()=>setMode(false)
  const editor=mountInlineEditor(editorRoot,{
   product:p,paint:(surface,product,shade,side,layers,index,guides)=>{
-   const preview=garmentPhoto(product,shade,side,{editable:true})
-   const scene=preview.source?{...product,[side]:preview.source}:product
-   paint(surface,scene,shade,side,layers,index,guides&&layers.length>0,true)
+   const preview=garmentPhoto(product,shade,side)
+   paint(surface,product,shade,side,layers,index,guides&&layers.length>0,true)
    return preview
   },getColor:()=>color.value,readArtwork,notice,
   getDraft:c=>clone(lookup(c)?.design||{front:[],back:[]}),
@@ -503,7 +502,7 @@ function studio(){
    return z.x-dx<a.x||z.x+dx>a.x+a.w||z.y-dy<a.y||z.y+dy>a.y+a.h
   })
   const low=layers.some(z=>{const img=z.kind==='image'&&loadImage(z.src);return img?.naturalWidth&&img.naturalWidth<(z.width/a.w*a.cm/2.54*150)})
-  const preview=garmentPhoto(p,l.color,side,{editable:true})
+  const preview=garmentPhoto(p,l.color,side)
   main.querySelector('#quality').textContent=[preview.reference?'Reference garment photo. Selected color: '+l.color+'.':'',outside?'Artwork extends outside the print area.':'',low?'Image may look soft at this print size.':''].filter(Boolean).join(' ')
  }
  const tool=main.querySelector('#layer-tools')

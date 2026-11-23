@@ -167,36 +167,25 @@ test('bulk catalogue edits adjust only selected styles and preserve unrelated li
  assert.equal(all.products[0].tiers[0][1],273.9)
 })
 
-test('all listed colors have front and back image sources across product and editor',async()=>{
+test('every catalogue shade has distinct front and back WebP previews shared by both editors',async()=>{
  const {garmentPhoto,collectionImages}=await import('../public/collection.js')
- const {access}=await import('node:fs/promises')
+ const {readFile}=await import('node:fs/promises')
+ const {createHash}=await import('node:crypto')
  for(const product of seedProducts){
+  const digests=new Set()
   for(const color of product.colors){
-   for(const side of ['front','back']){
-    for(const editable of [false,true]){
-     const preview=garmentPhoto(product,color,side,{editable})
-     assert.match(preview.source,/^\/images\//,product.name+' '+color+' '+side)
-     assert.equal(preview.reference,false,product.name+' '+color+' '+side)
-     assert.ok(preview.source.includes('/'+color+'/')||preview.source.endsWith('/blank-'+color+'.webp'))
-     await access(new URL('../public'+preview.source,import.meta.url))
-    }
-   }
    const photos=collectionImages(product,color)
-   if(photos)for(const path of Object.values(photos))await access(new URL('../public'+path,import.meta.url))
+   for(const side of ['front','back']){
+    const preview=garmentPhoto(product,color,side)
+    assert.equal(preview.source,photos[side])
+    assert.equal(preview.reference,false)
+    assert.match(preview.source,new RegExp('/colors/'+color+'/'+side+'[.]webp[?]v=3$'))
+    const bytes=await readFile(new URL('../public'+preview.source,import.meta.url))
+    assert.equal(bytes.toString('ascii',8,12),'WEBP')
+    digests.add(createHash('sha256').update(bytes).digest('hex'))
+   }
+   for(const path of [photos.detail,photos.fit].filter(Boolean))await readFile(new URL('../public'+path,import.meta.url))
   }
+  assert.equal(digests.size,product.colors.length*2,product.name)
  }
- for(const id of ['style-5','style-6','style-10','style-11','style-12','style-14','style-19','style-25']){
-  const product=seedProducts.find(p=>p.id===id)
-  for(const color of product.colors){
-   const front=garmentPhoto(product,color,'front',{editable:true}).source
-   assert.equal(front,collectionImages(product,color).front)
-   assert.match(front,/\?v=2$/)
-  }
- }
- const redVneck=garmentPhoto(seedProducts[1],'red','back',{editable:true})
- assert.equal(redVneck.reference,false)
- assert.match(redVneck.source,/style-2\/colors\/red\/back.webp$/)
- const creamOversized=garmentPhoto(seedProducts[3],'cream','back',{editable:true})
- assert.equal(creamOversized.reference,false)
- assert.match(creamOversized.source,/style-4\/colors\/cream\/back.webp$/)
 })
