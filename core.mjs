@@ -66,7 +66,7 @@ function productInput(d){
  const colors=[...new Set((d.colors||[]).map(x=>text(x,30)).filter(Boolean))].slice(0,25)
  const tiers=(d.tiers||[]).map(x=>[Number(x[0]),Number(x[1])]).sort((a,b)=>a[0]-b[0])
  if(!text(d.name,100)||!sizes.length||!colors.length||!tiers.length||tiers.some((x,i)=>!Number.isSafeInteger(x[0])||x[0]<1||!positive(x[1])||(i&&x[0]===tiers[i-1][0])))fail('Provide a name, sizes, colours and unique valid pricing tiers.')
- return {...d,id:/^[a-z0-9-]{1,80}$/i.test(d.id)?d.id:uid(),name:text(d.name,100),category:text(d.category,60)||'T-shirts',fabric:text(d.fabric,80),sizes,colors,tiers,chart:(d.chart||[]).filter(x=>sizes.includes(x.size)&&positive(x.chest)&&positive(x.length)).slice(0,25),unit:d.unit==='in'?'in':'cm',front:publicImage(d.front),back:publicImage(d.back),surcharges:Object.fromEntries(colors.map(c=>[c,positive(d.surcharges?.[c])?Number(d.surcharges[c]):0])),printFee:positive(d.printFee)?Number(d.printFee):0,published:!!d.published}
+ return {...d,id:/^[a-z0-9-]{1,80}$/i.test(d.id)?d.id:uid(),name:text(d.name,100),category:text(d.category,60)||'T-shirts',fabric:text(d.fabric,80),sizes,colors,tiers,chart:(d.chart||[]).filter(x=>sizes.includes(x.size)&&positive(x.chest)&&positive(x.length)).slice(0,25),unit:d.unit==='in'?'in':'cm',front:publicImage(d.front),back:publicImage(d.back),surcharges:Object.fromEntries(colors.map(c=>[c,positive(d.surcharges?.[c])?Number(d.surcharges[c]):0])),printFee:positive(d.printFee)?Number(d.printFee):0,published:!!d.published,retail:d.retail?.enabled&&Number(d.retail.price)>0&&Number.isFinite(Number(d.retail.price))?{enabled:true,price:Number(d.retail.price)}:{enabled:false}}
 }
 export async function api(req,db,env={}){
  try{
@@ -158,6 +158,40 @@ export async function api(req,db,env={}){
    await db.put('response:'+g.id+':'+responseId,{name:text(d.name,80),size:d.size,number:text(d.number,12)})
    return json({ok:true,responseId})
   }
+  async function audit(event,ref){
+   await db.put('audit:'+now()+':'+uid(),{date:now(),actor:user.email,event,ref:text(ref,100)})
+  }
+  if(route[0]==='checkout'&&method==='POST'){
+   needUser()
+   if(!/^[a-f0-9-]{36}$/.test(d.id||''))fail('Invalid cart reference.')
+   const key='order:'+d.id,prior=await db.get(key)
+   if(prior){if(prior.email!==user.email||prior.kind!=='retail')fail('Order unavailable.',404);return json({order:orderPublic(prior)})}
+   const address=text(d.address,300),phone=text(d.phone,24)
+   if(!/^\d{6}$/.test(d.pin||'')||address.length<8||phone.replace(/\D/g,'').length<10)fail('Provide your delivery address, six-digit PIN and phone number.')
+   const lines=checkedLines(d.lines,products).map(line=>({...line,design:{front:[],back:[]},people:[]}))
+   const estimates=lines.map(line=>{
+    const p=products.find(x=>x.id===line.product)
+    if(!p.retail?.enabled)fail(p.name+' is available by bulk enquiry only.',409)
+    const count=Object.values(line.quantities).reduce((n,q)=>n+q,0), rate=p.retail.price+Number(p.surcharges?.[line.color]||0)
+    return {count,rate,total:Math.round(count*rate*100)/100}
+   })
+   const o={id:d.id,ref:'PH-'+d.id.slice(0,8).toUpperCase(),kind:'retail',email:user.email,name:user.name,pin:d.pin,address,phone,deadline:'',lines,products:products.filter(p=>lines.some(l=>l.product===p.id)),estimates,quantity:total(lines),date:now(),status:'Order confirmed',quotes:[],acceptedQuote:{amount:Math.round(estimates.reduce((n,x)=>n+x.total,0)*100)/100},paymentMethod:'Manual confirmation',proofs:[],changes:[],ledger:[],vendors:[],qc:[],shipments:[],timeline:[{time:now(),event:'Checkout order received'}]}
+   if(await db.insert(key,o))return json({order:orderPublic(o)},201)
+   const existing=await db.get(key)
+   if(existing?.email!==user.email||existing.kind!=='retail')fail('Order unavailable.',404)
+   return json({order:orderPublic(existing)})
+  }
+  if(route[0]==='support'){
+   needUser()
+   if(method==='GET')return json({tickets:(await db.list('support:')).filter(ticket=>ticket.email===user.email)})
+   const message=text(d.message),kind=['Order question','Cancellation request','Damage claim'].includes(d.kind)?d.kind:'Order question'
+   const order=await db.get('order:'+text(d.order,40))
+   if(!order||order.email!==user.email)fail('Order unavailable.',404)
+   if(!message)fail('Describe the issue.')
+   const ticket={id:uid(),email:user.email,order:order.id,ref:order.ref,kind,message,date:now(),state:'Open',replies:[]}
+   await db.put('support:'+ticket.id,ticket)
+   return json({ticket},201)
+  }
   if(route[0]==='orders'){
    needUser()
    if(!route[1]&&method==='GET'){
@@ -203,7 +237,21 @@ export async function api(req,db,env={}){
   }
   if(route[0]==='admin'){
    needOwner()
-   if(method==='GET')return json({products,settings,themes,orders:await db.list('order:')})
+   if(method==='GET'){
+    if(route[1]==='audit')return json({entries:(await db.list('audit:')).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,100)})
+    if(route[1]==='support')return json({tickets:await db.list('support:')})
+    return json({products,settings,themes,orders:await db.list('order:')})
+   }
+   if(route[1]==='support'){
+    const key='support:'+route[2],ticket=await db.get(key)
+    if(!ticket)fail('Support request unavailable.',404)
+    if(!['Open','In progress','Resolved'].includes(d.state))fail('Choose a valid support status.')
+    const message=text(d.message)
+    if(message)ticket.replies.push({message,date:now()})
+    ticket.state=d.state
+    await db.put(key,ticket);await audit('Updated support request',ticket.ref)
+    return json({ticket})
+   }
    if(route[1]==='media'){
     if(!validImage(d.image))fail('Choose a valid PNG, JPG or WebP image.')
     return json({url:await storePublicImage(db,d.image)})
@@ -213,7 +261,7 @@ export async function api(req,db,env={}){
     const next={name:text(d.name,40)||defaults.name,logo:publicImage(d.logo),theme:themes.includes(d.theme)?d.theme:'Foundry',announcement:text(d.announcement,200),announcementOn:!!d.announcementOn,whatsapp:text(d.whatsapp,25).replace(/\D/g,''),slides:slides.length?slides:defaults.slides}
     next.logo=await storePublicImage(db,next.logo)
     next.slides=await Promise.all(next.slides.map(async slide=>({...slide,image:await storePublicImage(db,slide.image)})))
-    await db.put('settings',next);return json({settings:next})
+    await db.put('settings',next);await audit('Updated store settings','');return json({settings:next})
    }
    if(route[1]==='product'){
     const p=productInput(d)
@@ -221,6 +269,7 @@ export async function api(req,db,env={}){
     p.back=await storePublicImage(db,p.back)
     const updated=products.some(x=>x.id===p.id)?products.map(x=>x.id===p.id?p:x):[...products,p]
     await db.put('products',updated)
+    await audit('Saved apparel',p.name)
     return json({product:p})
    }
    if(route[1]==='order'){
@@ -254,15 +303,15 @@ export async function api(req,db,env={}){
      o.changes.push({id:uid(),kind:text(d.kind,50),message:text(d.message),date:now(),state:'Proposed'})
     }else if(d.action==='status'){
      if(!statuses.includes(d.status))fail('Choose a valid status.')
-     if(statuses.indexOf(d.status)>=2&&!o.quotes.length)fail('Record a quote before confirming the order.')
-     if(statuses.indexOf(d.status)>=3&&!o.proofs.at(-1)?.approvedAt)fail('The current proof requires approval before production.')
+     if(o.kind!=='retail'&&statuses.indexOf(d.status)>=2&&!o.quotes.length)fail('Record a quote before confirming the order.')
+     if(o.kind!=='retail'&&statuses.indexOf(d.status)>=3&&!o.proofs.at(-1)?.approvedAt)fail('The current proof requires approval before production.')
      o.status=d.status
      if(statuses.indexOf(o.status)>=2&&!o.acceptedQuote)o.acceptedQuote={...o.quotes.at(-1)}
      o.productionDate=text(d.productionDate,20)
      o.followup=text(d.followup,20)
     }else fail('Unknown action.')
     o.timeline.push({time:now(),event:d.action+' updated'})
-    await db.put(key,o);return json({order:o})
+    await db.put(key,o);await audit('Order '+d.action+' updated',o.ref);return json({order:o})
    }
   }
   fail('Page unavailable.',404)

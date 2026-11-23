@@ -130,3 +130,25 @@ test('studio history restores independent snapshots, supports redo and resets a 
  history.clear()
  assert.equal(history.undo(design),null)
 })
+
+test('retail checkout uses server prices and support activity stays role scoped',async()=>{
+ const call=fixture()
+ const owner=await call('auth/login',{email:env.PRINTHUB_ADMIN_EMAIL,password:env.PRINTHUB_ADMIN_PASSWORD})
+ const customer=await call('auth/register',{email:'retail@example.com',password:'customer-password'})
+ const item=seedProducts[0]
+ const lines=[{product:item.id,color:'black',quantities:{M:2},design:{front:[],back:[]},price:1}]
+ const body={id:crypto.randomUUID(),lines,address:'Building 5, Main Road',phone:'9888888888',pin:'560001'}
+ assert.equal((await call('checkout',body,customer.session)).status,409)
+ await call('admin/product',{...item,retail:{enabled:true,price:250},surcharges:{black:10}},owner.session)
+ const result=await call('checkout',body,customer.session)
+ assert.equal(result.status,201)
+ assert.equal(result.order.acceptedQuote.amount,520)
+ assert.equal(result.order.kind,'retail')
+ assert.equal((await call('checkout',body,customer.session)).status,200)
+ const ticket=await call('support',{order:body.id,kind:'Damage claim',message:'Please review'},customer.session)
+ assert.equal(ticket.status,201)
+ assert.equal((await call('admin/support',undefined,customer.session)).status,403)
+ assert.equal((await call('admin/support/'+ticket.ticket.id,{state:'Resolved',message:'Reviewed'},owner.session)).status,200)
+ assert.equal((await call('support',undefined,customer.session)).tickets[0].replies[0].message,'Reviewed')
+ assert.ok((await call('admin/audit',undefined,owner.session)).entries.some(x=>x.event==='Updated support request'))
+})

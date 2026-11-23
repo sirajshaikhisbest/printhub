@@ -236,6 +236,53 @@ function productPage(){
   main.querySelector('#product-estimate').textContent=result.rate===null?'Minimum '+result.minimum+' pieces':money(result.rate)+' / piece · '+money(result.total)+' estimated'
  }
  color.onchange=update;main.querySelector('#estimate-count').oninput=update;update()
+ if(p.retail?.enabled){
+  const pane=document.createElement('form');pane.className='panel stack'
+  pane.innerHTML='<h3>Buy this style</h3><p id="retail-rate"></p><label>Size<select name="size">'+options(p.sizes,p.sizes[0])+'</select></label>'+field('quantity','Quantity','number',1,'min="1" max="1000" required')+submit('Add to cart')
+  main.querySelector('.studio-layout > .stack').prepend(pane)
+  const showRate=()=>pane.querySelector('#retail-rate').textContent=money(p.retail.price+Number(p.surcharges?.[color.value]||0))+' / piece'
+  color.addEventListener('change',showRate);showRate()
+  pane.onsubmit=e=>{
+   e.preventDefault()
+   const data=new FormData(pane), cart=getCart(),size=data.get('size')
+   const prior=cart.lines.find(l=>l.product===p.id&&l.color===color.value)
+   if(prior)prior.quantities[size]=Math.min(1000,(prior.quantities[size]||0)+Number(data.get('quantity')))
+   else cart.lines.push({product:p.id,color:color.value,quantities:{[size]:Number(data.get('quantity'))},design:{front:[],back:[]}})
+   save('ph-cart',cart);notice('Added to cart.');updateCartLink()
+  }
+ }
+}
+const getCart=()=>read('ph-cart',{id:crypto.randomUUID(),lines:[]})
+function updateCartLink(){
+ let link=document.querySelector('#store-cart')
+ if(!link){
+  link=document.createElement('a');link.href='/cart';link.id='store-cart'
+  document.querySelector('.nav-actions').prepend(link)
+ }
+ const count=getCart().lines.reduce((n,l)=>n+Object.values(l.quantities).reduce((total,q)=>total+q,0),0)
+ link.textContent=count?'Cart ('+count+')':'Cart'
+}
+function cartPage(){
+ const cart=getCart()
+ const lookup=l=>products.find(p=>p.id===l.product&&p.retail?.enabled&&p.colors.includes(l.color))
+ const valid=cart.lines.length>0&&cart.lines.every(lookup)
+ const amount=cart.lines.reduce((sum,l)=>{
+  const p=lookup(l)
+  return sum+(p?Object.values(l.quantities).reduce((n,q)=>n+q,0)*(p.retail.price+Number(p.surcharges?.[l.color]||0)):0)
+ },0)
+ main.innerHTML='<section class="wrap narrow"><div class="page-title"><h1>Shopping cart</h1><p>Ready-to-buy apparel orders.</p></div><div class="panel stack">'+(cart.lines.length?cart.lines.map((l,i)=>'<div class="owner-action"><div><strong>'+esc(lookup(l)?.name||'Unavailable style')+' · '+esc(l.color)+'</strong><p>'+esc(qlist(l))+'</p></div><button class="button secondary small" data-remove="'+i+'">Remove</button></div>').join(''):'<p>Your cart is empty.</p>')+(valid?'<p><strong>Merchandise total '+money(amount)+'</strong></p><p>Payment and delivery are confirmed with PrintHub after the order is placed.</p><button class="button" id="cart-checkout">Checkout</button>':'')+'<a class="button secondary small" href="/#catalogue">Continue browsing</a></div></section>'
+ main.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.lines.splice(Number(b.dataset.remove),1);save('ph-cart',cart);updateCartLink();cartPage()})
+ main.querySelector('#cart-checkout')?.addEventListener('click',()=>authThen(()=>{
+  modalOpen('Delivery details','<form class="stack">'+field('phone','Phone / WhatsApp','tel','','required')+field('pin','Six-digit PIN','text','','required pattern="[0-9]{6}" inputmode="numeric"')+'<label>Full delivery address<textarea name="address" required minlength="8"></textarea></label>'+submit('Place order')+'</form>')
+  modal.querySelector('form').onsubmit=guard(async e=>{
+   e.preventDefault()
+   const form=e.currentTarget,button=form.querySelector('button');button.disabled=true
+   try{
+    const {order}=await api('checkout',{...Object.fromEntries(new FormData(form)),id:cart.id,lines:cart.lines})
+    save('ph-cart',{id:crypto.randomUUID(),lines:[]});location.href='/account/order/'+order.id
+   }finally{button.disabled=false}
+  })
+ }))
 }
 function missing(message){
  main.innerHTML='<div class="wrap section"><h2>'+esc(message)+'</h2><p style="margin:15px 0"><a class="button secondary" href="/">Back to catalogue</a></p></div>'
@@ -568,6 +615,13 @@ async function customerOrder(body,id){
  body.querySelector('#approve-proof')?.addEventListener('click',guard(async()=>{await api('orders/'+id+'/approve',{proofId:proof.id});await customerOrder(body,id)}))
  body.querySelector('#change-request').onsubmit=guard(async e=>{e.preventDefault();await api('orders/'+id+'/change',Object.fromEntries(new FormData(e.target)));await customerOrder(body,id)})
  for(const b of body.querySelectorAll('[data-accept],[data-decline]'))b.onclick=guard(async()=>{await api('orders/'+id+'/decision',{id:b.dataset.accept||b.dataset.decline,accept:!!b.dataset.accept});await customerOrder(body,id)})
+ const support=document.createElement('button')
+ support.className='button secondary small';support.textContent='Order support';support.onclick=guard(()=>customerSupport(id));body.querySelector('.row').append(support)
+ if(o.kind==='retail'){
+  const summary=document.createElement('p')
+  summary.textContent='Merchandise total: '+money(o.acceptedQuote.amount)+' · '+o.paymentMethod
+  body.querySelector('#customer-lines').before(summary)
+ }
  body.querySelector('#reorder').onclick=()=>{
   const lines=o.lines.filter(l=>products.some(p=>p.id===l.product&&p.colors.includes(l.color)))
   if(!lines.length)return notice('The original styles are unavailable. Open the studio to select alternatives.')
@@ -583,8 +637,9 @@ async function customerOrder(body,id){
 const field=(name,label,type='text',value='',extra='')=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>'
 const check=(name,label,value)=>'<label style="display:flex;align-items:center"><input type="checkbox" name="'+name+'" '+(value?'checked':'')+'>'+esc(label)+'</label>'
 const submit=label=>'<button class="button">'+esc(label)+'</button>'
-const ownerPanels=['Overview','Orders','Catalogue','Settings','Finance & reports','Production board']
-const ownerIcons=['◫','▤','▧','◉','▥','▦']
+const ownerPanels=['Overview','Store orders','Catalogue','Settings','Finance & reports','Production board','Custom enquiries','Support','Audit log']
+const ownerGroups=[['Workspace',[0,1,6,5]],['Catalogue',[2]],['Business',[4,7,8]],['Store',[3]]]
+const ownerIcons=['◫','▤','▧','◉','▥','▦','◇','☷','◷']
 let adminTab=0
 async function admin(){
  if(user?.role!=='owner'){
@@ -594,7 +649,9 @@ async function admin(){
  }
  const result=await api('admin')
  document.body.classList.add('owner-page')
- main.innerHTML='<section class="owner-shell"><aside class="owner-sidebar"><a class="owner-logo" href="/admin"><span>✳</span>'+esc(settings.name)+'</a><p class="owner-sidebar-label">OWNER WORKSPACE</p><nav aria-label="Owner navigation">'+ownerPanels.map((name,i)=>'<button type="button" data-admin-tab="'+i+'" aria-current="'+(i===adminTab?'page':'false')+'"><span aria-hidden="true">'+ownerIcons[i]+'</span>'+name+'</button>').join('')+'</nav><div class="owner-sidebar-bottom"><a href="/" target="_blank" rel="noopener">View storefront</a><button type="button" id="admin-logout">Sign out</button></div></aside><div class="owner-content"><div class="owner-toolbar"><span>'+esc(ownerPanels[adminTab])+'</span><span class="owner-chip">Owner access</span></div><div class="stack" id="admin-body"></div></div></section>'
+ main.innerHTML='<section class="owner-shell"><aside class="owner-sidebar"><a class="owner-logo" href="/admin"><span>✳</span>'+esc(settings.name)+'</a><p class="owner-sidebar-label">OWNER WORKSPACE</p><button type="button" class="owner-mobile-toggle" aria-expanded="false" aria-controls="owner-nav">Menu</button><nav id="owner-nav" aria-label="Owner navigation">'+ownerGroups.map(([label,indices])=>'<div class="owner-nav-group"><p>'+label+'</p>'+indices.map(i=>'<button type="button" data-admin-tab="'+i+'" aria-current="'+(i===adminTab?'page':'false')+'"><span aria-hidden="true">'+ownerIcons[i]+'</span>'+ownerPanels[i]+'</button>').join('')+'</div>').join('')+'</nav><div class="owner-sidebar-bottom"><a href="/" target="_blank" rel="noopener">View storefront</a><button type="button" id="admin-logout">Sign out</button></div></aside><div class="owner-content"><div class="owner-toolbar"><span>'+esc(ownerPanels[adminTab])+'</span><span class="owner-chip">Owner access</span></div><div class="stack" id="admin-body"></div></div></section>'
+ const toggle=main.querySelector('.owner-mobile-toggle')
+ toggle.onclick=()=>toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'))
  main.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{const tab=Number(b.dataset.adminTab);if(path[1]==='order'&&tab===0){location.href='/admin';return}adminTab=tab;admin().catch(e=>notice(e.message))})
  main.querySelector('#admin-logout').onclick=guard(async()=>{await api('auth/logout',{});user=null;document.body.classList.remove('owner-page');await admin()})
  const box=main.querySelector('#admin-body')
@@ -602,8 +659,10 @@ async function admin(){
  if(adminTab===3)return adminSettings(box,result.settings,result.themes)
  if(adminTab===2)return adminCatalogue(box,result.products)
  const list=result.orders.sort((a,b)=>b.date.localeCompare(a.date))
- const helpers={esc,queue:()=>{adminTab=1;admin().catch(e=>notice(e.message))},exportRows:(name,rows)=>blobDownload(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),name)}
- if(adminTab===1)return ownerQueue(box,list,helpers)
+ const helpers={esc,queue:()=>{adminTab=6;admin().catch(e=>notice(e.message))},exportRows:(name,rows)=>blobDownload(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),name)}
+ if(adminTab===1||adminTab===6)return ownerQueue(box,list.filter(o=>adminTab===1?o.kind==='retail':o.kind!=='retail'),{...helpers,title:ownerPanels[adminTab]})
+ if(adminTab===7)return ownerSupport(box)
+ if(adminTab===8)return ownerAudit(box)
  if(adminTab===4)return ownerReports(box,list,helpers)
  if(adminTab===5)return ownerBoard(box,list,{esc,move:async(order,status)=>{
   try{
@@ -661,17 +720,36 @@ function adminCatalogue(box,items){
  draw()
  function editItem(p={name:'',category:'T-shirts',fabric:'',gsm:180,shape:'tee',colors:['black'],sizes:['S','M','L'],unit:'cm',chart:[],tiers:[[25,249],[100,189]],surcharges:{},printFee:0,published:false,area:placement}){
   let front=p.front||'',back=p.back||''
-  modalOpen(p.id?'Edit apparel':'Add apparel','<form class="stack"><div class="columns">'+field('name','Name','text',p.name,'required')+field('category','Category','text',p.category,'required')+field('fabric','Fabric','text',p.fabric)+field('gsm','GSM','number',p.gsm,'min="0"')+'</div><label>Mockup silhouette<select name="shape">'+options(['tee','vneck','polo','oversized','long','raglan','tank','jersey','hoodie','zip','pocket','henley','crop','fitted','longpolo','halfzip','sleevehood','waffle'],p.shape)+'</select></label><div class="columns">'+field('front','Front image','file','', 'accept="image/png,image/jpeg,image/webp"')+field('back','Back image','file','', 'accept="image/png,image/jpeg,image/webp"')+'</div><div class="columns">'+check('clearFront','Use front silhouette',false)+check('clearBack','Use back silhouette',false)+'</div>'+field('colors','Colours, comma separated (names or hex values)','text',p.colors.join(', '),'required')+field('sizes','Sizes or age bands, comma separated','text',p.sizes.join(', '),'required')+'<label>Size chart unit<select name="unit">'+options(['cm','in'],p.unit)+'</select></label><label>Size chart (one row per line: size, chest, length)<textarea name="chart">'+esc(p.chart.map(x=>[x.size,x.chest,x.length].join(', ')).join('\n'))+'</textarea></label><label>Price tiers (one per line: minimum quantity, per-piece rate)<textarea name="tiers" required>'+esc(p.tiers.map(t=>t.join(', ')).join('\n'))+'</textarea></label><label>Colour surcharges (one per line: colour, amount)<textarea name="surcharges">'+esc(Object.entries(p.surcharges||{}).map(r=>r.join(', ')).join('\n'))+'</textarea></label>'+field('printFee','Per-piece print charge','number',p.printFee,'min="0" step=".01"')+'<h3>Printable area</h3><div class="columns triple">'+Object.entries({x:'Left',y:'Top',w:'Width',h:'Height',cm:'Actual width (cm)'}).map(([key,name])=>field('area_'+key,name,'number',(p.area||placement)[key],'min="0" required')).join('')+'</div>'+check('sample','Illustrative catalogue entry',p.sample)+check('published','Show on the website',p.published)+submit('Save apparel')+'</form>')
+  modalOpen(p.id?'Edit apparel':'Add apparel','<form class="stack"><div class="columns">'+field('name','Name','text',p.name,'required')+field('category','Category','text',p.category,'required')+field('fabric','Fabric','text',p.fabric)+field('gsm','GSM','number',p.gsm,'min="0"')+'</div><label>Mockup silhouette<select name="shape">'+options(['tee','vneck','polo','oversized','long','raglan','tank','jersey','hoodie','zip','pocket','henley','crop','fitted','longpolo','halfzip','sleevehood','waffle'],p.shape)+'</select></label><div class="columns">'+field('front','Front image','file','', 'accept="image/png,image/jpeg,image/webp"')+field('back','Back image','file','', 'accept="image/png,image/jpeg,image/webp"')+'</div><div class="columns">'+check('clearFront','Use front silhouette',false)+check('clearBack','Use back silhouette',false)+'</div>'+field('colors','Colours, comma separated (names or hex values)','text',p.colors.join(', '),'required')+field('sizes','Sizes or age bands, comma separated','text',p.sizes.join(', '),'required')+'<label>Size chart unit<select name="unit">'+options(['cm','in'],p.unit)+'</select></label><label>Size chart (one row per line: size, chest, length)<textarea name="chart">'+esc(p.chart.map(x=>[x.size,x.chest,x.length].join(', ')).join('\n'))+'</textarea></label><label>Price tiers (one per line: minimum quantity, per-piece rate)<textarea name="tiers" required>'+esc(p.tiers.map(t=>t.join(', ')).join('\n'))+'</textarea></label><label>Colour surcharges (one per line: colour, amount)<textarea name="surcharges">'+esc(Object.entries(p.surcharges||{}).map(r=>r.join(', ')).join('\n'))+'</textarea></label>'+field('printFee','Per-piece print charge','number',p.printFee,'min="0" step=".01"')+'<h3>Printable area</h3><div class="columns triple">'+Object.entries({x:'Left',y:'Top',w:'Width',h:'Height',cm:'Actual width (cm)'}).map(([key,name])=>field('area_'+key,name,'number',(p.area||placement)[key],'min="0" required')).join('')+'</div>'+check('retailEnabled','Enable ready-to-buy checkout',p.retail?.enabled)+field('retailPrice','Ready-to-buy price per piece (INR)','number',p.retail?.price??'','min="0" step=".01"')+check('sample','Illustrative catalogue entry',p.sample)+check('published','Show on the website',p.published)+submit('Save apparel')+'</form>')
   const form=modal.querySelector('form')
   form.onsubmit=guard(async e=>{
    e.preventDefault();const d=Object.fromEntries(new FormData(form))
    if(d.front.size)front=await uploadStorefrontImage(d.front)
    if(d.back.size)back=await uploadStorefrontImage(d.back)
    const chart=csvRows(d.chart).map(([size,chest,length])=>({size,chest:Number(chest),length:Number(length)}))
-   await api('admin/product',{...p,name:d.name,category:d.category,fabric:d.fabric,gsm:Number(d.gsm),shape:d.shape,front:d.clearFront?'':front,back:d.clearBack?'':back,colors:d.colors.split(',').map(x=>x.trim()).filter(Boolean),sizes:d.sizes.split(',').map(x=>x.trim()).filter(Boolean),unit:d.unit,chart,tiers:csvRows(d.tiers).map(row=>row.map(Number)),surcharges:Object.fromEntries(csvRows(d.surcharges)),area:Object.fromEntries(['x','y','w','h','cm'].map(k=>[k,Number(d['area_'+k])])),printFee:Number(d.printFee),sample:form.sample.checked,published:form.published.checked})
+   await api('admin/product',{...p,name:d.name,category:d.category,fabric:d.fabric,gsm:Number(d.gsm),shape:d.shape,front:d.clearFront?'':front,back:d.clearBack?'':back,colors:d.colors.split(',').map(x=>x.trim()).filter(Boolean),sizes:d.sizes.split(',').map(x=>x.trim()).filter(Boolean),unit:d.unit,chart,tiers:csvRows(d.tiers).map(row=>row.map(Number)),surcharges:Object.fromEntries(csvRows(d.surcharges)),area:Object.fromEntries(['x','y','w','h','cm'].map(k=>[k,Number(d['area_'+k])])),printFee:Number(d.printFee),retail:{enabled:form.retailEnabled.checked,price:Number(d.retailPrice)},sample:form.sample.checked,published:form.published.checked})
    modal.close();await admin();notice('Apparel saved.')
   })
  }
+}
+async function ownerSupport(box){
+ const {tickets}=await api('admin/support')
+ box.innerHTML='<div class="owner-heading"><div><h2>Customer support</h2><p>Manage order questions, cancellations and damage claims.</p></div></div><div class="panel stack">'+(tickets.length?tickets.map(t=>'<div class="owner-action"><div><strong>'+esc(t.kind)+' · '+esc(t.ref)+'</strong><p>'+esc(t.message)+'</p></div><button class="button secondary small" data-ticket="'+esc(t.id)+'">'+esc(t.state)+'</button></div>').join(''):'<p class="owner-empty">No support requests.</p>')+'</div>'
+ box.querySelectorAll('[data-ticket]').forEach(b=>b.onclick=()=>{
+  const t=tickets.find(x=>x.id===b.dataset.ticket)
+  modalOpen(t.kind,'<form class="stack"><a href="/admin/order/'+esc(t.order)+'">'+esc(t.ref)+'</a><p>'+esc(t.message)+'</p>'+t.replies.map(x=>'<p>'+esc(x.message)+'</p>').join('')+'<label>Status<select name="state">'+options(['Open','In progress','Resolved'],t.state)+'</select></label><label>Reply<textarea name="message"></textarea></label>'+submit('Save')+'</form>')
+  modal.querySelector('form').onsubmit=guard(async e=>{e.preventDefault();await api('admin/support/'+t.id,Object.fromEntries(new FormData(e.currentTarget)));modal.close();await ownerSupport(box)})
+ })
+}
+async function ownerAudit(box){
+ const {entries}=await api('admin/audit')
+ box.innerHTML='<div class="owner-heading"><div><h2>Audit log</h2><p>Recent catalogue, order and support changes.</p></div></div><div class="panel table-scroll"><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Reference</th></tr></thead><tbody>'+entries.map(x=>'<tr><td>'+esc(new Date(x.date).toLocaleString())+'</td><td>'+esc(x.actor)+'</td><td>'+esc(x.event)+'</td><td>'+esc(x.ref)+'</td></tr>').join('')+'</tbody></table>'+(entries.length?'':'<p class="owner-empty">New management activity will appear here.</p>')+'</div>'
+}
+async function customerSupport(id){
+ const {tickets}=await api('support')
+ const list=tickets.filter(t=>t.order===id)
+ modalOpen('Order support','<div class="stack">'+list.map(t=>'<div class="panel stack"><strong>'+esc(t.kind)+' · '+esc(t.state)+'</strong><p>'+esc(t.message)+'</p>'+t.replies.map(x=>'<p>'+esc(x.message)+'</p>').join('')+'</div>').join('')+'<form class="stack"><label>Request type<select name="kind">'+options(['Order question','Cancellation request','Damage claim'])+'</select></label><label>Message<textarea name="message" required></textarea></label>'+submit('Send request')+'</form></div>')
+ modal.querySelector('form').onsubmit=guard(async e=>{e.preventDefault();await api('support',{...Object.fromEntries(new FormData(e.currentTarget)),order:id});await customerSupport(id);notice('Support request submitted.')})
 }
 async function adminOrder(box,id){
  const {order:o}=await api('orders/'+id)
@@ -757,7 +835,7 @@ function rack(){
  })
 }
 async function start(){
- const data=await api('catalogue');products=data.products;settings=data.settings;user=data.user;setBrand()
+ const data=await api('catalogue');products=data.products;settings=data.settings;user=data.user;setBrand();updateCartLink()
  const params=new URLSearchParams(location.search)
  if(path[0]==='studio'){
   const chosen=products.find(p=>p.id===params.get('product'))
@@ -773,6 +851,7 @@ async function start(){
  }else if(path[0]==='product')productPage()
  else if(path[0]==='admin')await admin()
  else if(path[0]==='account')await account()
+ else if(path[0]==='cart')cartPage()
  else if(path[0]==='group')await groupPage()
  else if(!path.length){home();rack()}
  else missing('Page unavailable')
