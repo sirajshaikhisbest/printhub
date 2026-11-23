@@ -347,3 +347,14 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
 .collection-photo{width:100%;max-height:580px;object-fit:contain}
 .collection-views{padding:3px 0}
 .collection-views:empty{display:none}
+
+.rack-filters{position:absolute;pointer-events:none}
+.showroom-garment{height:auto;grid-template-rows:auto auto;align-content:start;gap:6px}
+.showroom-garment img,.showroom-garment canvas{height:auto;aspect-ratio:1/1.10;object-position:center top}
+.showroom-garment img[src*="/rack.webp"]{filter:url(#rack-edge-clean)}
+.showroom-label{margin-top:0}
+@media(max-width:650px){
+ .showroom-track{padding-bottom:20px}
+ .showroom-garment{height:auto}
+ .showroom-garment img,.showroom-garment canvas{aspect-ratio:1/1.13}
+}

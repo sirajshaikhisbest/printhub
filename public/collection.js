@@ -5,11 +5,21 @@ const styles=[
  ['orbit','#eae4d6'],['orbit','#f7db99'],['crest','#e1e3eb'],['jersey','#edf5fd'],['waves','#f1e3c6'],
  ['jersey','#f7e3cd'],['crest','#68574b'],['diamond','#e5dfcb'],['peaks','#d2dbbb'],['diamond','#56614b']
 ]
+const roundNeckVariants=new Set(['olive','cream','navy','red'])
 export function collectionImages(product,color){
  const index=Number(product.id?.match(/^style-([1-9]|1[0-9]|2[0-5])$/)?.[1]||0)
- if(!styles[index-1]||color!==product.colors?.[0])return null
- const path='/images/collection/'+product.id+'/'
+ if(!styles[index-1])return null
+ const variant=index===1&&roundNeckVariants.has(color)
+ if(!variant&&color!==product.colors?.[0])return null
+ const path='/images/collection/'+product.id+'/'+(variant?'colors/'+color+'/':'')
  return {front:path+'front.webp',back:path+'back.webp',fit:path+'fit.webp',detail:path+'detail.webp'}
+}
+
+export function roundNeckBlank(product,color,view){
+ if(product.id!=='style-1'||(color!=='black'&&!roundNeckVariants.has(color)))return ''
+ const base='/images/collection/style-1/'
+ if(view==='front')return base+'blank-'+color+'.webp'
+ return collectionImages(product,color)?.back||''
 }
 
 export function featuredArtwork(product,color){
@@ -22,7 +32,7 @@ export function featuredArtwork(product,color){
  const c=document.createElement('canvas');c.width=1600;c.height=720
  const ctx=c.getContext('2d')
  const mark=pattern==='diamond'||pattern==='crest'
- ctx.strokeStyle=ctx.fillStyle=tint
+ ctx.strokeStyle=ctx.fillStyle=color==='cream'&&product.id==='style-1'?'#615544':tint
  ctx.lineWidth=mark?28:20;ctx.lineJoin='round';ctx.lineCap='round'
  if(mark){
   ctx.beginPath();ctx.moveTo(800,84);ctx.lineTo(1080,350);ctx.lineTo(800,636);ctx.lineTo(520,350);ctx.closePath();ctx.stroke()
