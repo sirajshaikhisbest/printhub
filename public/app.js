@@ -1,3 +1,4 @@
+import {mountInlineEditor} from './inline-editor.js'
 import {tintGarment} from './color-preview.js'
 import {collectionImages,featuredArtwork,roundNeckBlank} from './collection.js'
 import {createHistory} from './studio-history.js'
@@ -71,11 +72,11 @@ async function preparePreview(product,color,which,layers){
  const sources=[frontSource(product,color,which),...layers.filter(x=>x.kind==='image').map(x=>x.src)]
  await Promise.all(sources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
 }
-function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=false){
+function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=false,showHandles=false){
  if(!canvas||!p)return
  const version=(paintVersions.get(canvas)||0)+1
  paintVersions.set(canvas,version)
- const repaint=()=>{if(paintVersions.get(canvas)===version)paint(canvas,p,color,which,layers,selectedIndex,showArea)}
+ const repaint=()=>{if(paintVersions.get(canvas)===version)paint(canvas,p,color,which,layers,selectedIndex,showArea,showHandles)}
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,300,320)
  const custom=loadImage(frontSource(p,color,which))
  if(custom?.complete&&custom.naturalWidth){
@@ -128,7 +129,15 @@ function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=
    if(img?.complete&&img.naturalWidth)ctx.drawImage(img,-l.width/2,-l.height/2,l.width,l.height)
    else img?.addEventListener('load',repaint,{once:true})
   }
-  if(i===selectedIndex){ctx.strokeStyle='#d0e100';ctx.lineWidth=1.5;ctx.strokeRect(-l.width/2,-l.height/2,l.width,l.height)}
+  if(i===selectedIndex){
+   ctx.strokeStyle='#d0e100';ctx.lineWidth=1.5;ctx.strokeRect(-l.width/2,-l.height/2,l.width,l.height)
+   if(showHandles){
+    ctx.fillStyle='#fff'
+    for(const x of [-l.width/2,l.width/2])for(const y of [-l.height/2,l.height/2]){
+     ctx.fillRect(x-3,y-3,6,6);ctx.strokeRect(x-3,y-3,6,6)
+    }
+   }
+  }
   ctx.restore()
  }
 }
@@ -262,6 +271,37 @@ function productPage(){
  const gallery=document.createElement('div')
  gallery.className='collection-views row'
  photoStage.after(gallery)
+ const editorRoot=document.createElement('div')
+ editorRoot.className='inline-product-editor';editorRoot.id='product-inline-editor';editorRoot.hidden=true
+ gallery.after(editorRoot)
+ const toggle=document.createElement('button')
+ toggle.type='button';toggle.className='button';toggle.textContent='Edit directly on the garment'
+ toggle.setAttribute('aria-controls',editorRoot.id);toggle.setAttribute('aria-expanded','false')
+ const studioLink=main.querySelector('#customize')
+ studioLink.classList.add('secondary');studioLink.textContent='Open full Design Studio'
+ studioLink.before(toggle)
+ const lookup=c=>draft.lines.find(line=>line.product===p.id&&line.color===c)
+ let editor=null
+ toggle.onclick=()=>{
+  const open=editorRoot.hidden
+  editorRoot.hidden=!open;photoStage.hidden=open;gallery.hidden=open
+  toggle.setAttribute('aria-expanded',String(open))
+  toggle.textContent=open?'Back to product photos':'Edit directly on the garment'
+  if(open&&!editor){
+   editor=mountInlineEditor(editorRoot,{
+    product:p,paint:(...args)=>paint(...args,true),getColor:()=>color.value,readArtwork,notice,
+    getDraft:c=>clone(lookup(c)?.design||{front:[],back:[]}),
+    saveDraft:(c,design)=>{
+     let line=lookup(c)
+     if(!line){line=makeLine(p,c);draft.lines.push(line)}
+     line.design=clone(design)
+     return save('ph-draft',draft)
+    },
+    openStudio:c=>{location.href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(c)}
+   })
+  }
+  if(open)editorRoot.scrollIntoView({block:'nearest'})
+ }
  let view='front'
  function updateGallery(){
   const images=collectionImages(p,color.value)
@@ -293,6 +333,7 @@ function productPage(){
  }
  const update=()=>{
   updateGallery()
+  editor?.setColor(color.value)
   const customize=main.querySelector('#customize')
   customize.href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(color.value)
   main.querySelector('#featured-design')?.remove()
