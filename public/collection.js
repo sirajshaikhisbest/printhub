@@ -9,7 +9,7 @@ const roundNeckVariants=new Set(['olive','cream','navy','red'])
 export function collectionImages(product,color){
  const index=Number(product.id?.match(/^style-([1-9]|1[0-9]|2[0-5])$/)?.[1]||0)
  if(!styles[index-1])return null
- const variant=index===1&&roundNeckVariants.has(color)
+ const variant=(index===1&&roundNeckVariants.has(color))||((index===6||index===25)&&['black','navy','olive','red'].includes(color))
  if(!variant&&color!==product.colors?.[0])return null
  const path='/images/collection/'+product.id+'/'+(variant?'colors/'+color+'/':'')
  return {front:path+'front.webp',back:path+'back.webp',fit:path+'fit.webp',detail:path+'detail.webp'}

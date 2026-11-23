@@ -6,11 +6,10 @@ export function mountInlineEditor(root,{product,paint,getColor,readArtwork,getDr
  const history=createHistory(24)
  let side='front',selected=null,drag=null,currentColor=getColor()
  let design=getDraft(currentColor)
- root.innerHTML=`<div class="inline-editor-heading"><div><h2>Edit on the garment</h2><p>Tap an item to select it. Drag to move, or use a corner to resize.</p></div></div>
- <div class="inline-editor-stage"><canvas width="300" height="320" aria-label="Editable garment preview" tabindex="0"></canvas></div>
+ root.innerHTML=`
+ <div class="inline-editor-stage"><canvas width="300" height="320" aria-label="Editable garment preview" tabindex="0"></canvas><span class="inline-canvas-side" aria-live="polite"></span></div>
  <div class="inline-toolstrip" role="group" aria-label="Scrollable design tools" tabindex="0">
-  <button type="button" data-tool="front">Front</button><button type="button" data-tool="back">Back</button>
-  <button type="button" data-tool="text">Add text</button><button type="button" data-tool="logo">Upload logo</button>
+  <button type="button" data-tool="text">Add text</button><button type="button" data-tool="logo">Upload logo</button><button type="button" data-tool="front">Front</button><button type="button" data-tool="back">Back</button>
   <button type="button" data-tool="undo">Undo</button><button type="button" data-tool="redo">Redo</button>
   <button type="button" data-tool="duplicate">Duplicate</button><button type="button" data-tool="forward">Bring forward</button>
   <button type="button" data-tool="center">Center</button><button type="button" data-tool="replace">Replace logo</button>
@@ -44,6 +43,7 @@ export function mountInlineEditor(root,{product,paint,getColor,readArtwork,getDr
   return {x:(event.clientX-rect.left)*width/rect.width,y:(event.clientY-rect.top)*height/rect.height}
  }
  function render(){
+  root.querySelector('.inline-canvas-side').textContent=side==='front'?'Front':'Back'
   paint(canvas,product,currentColor,side,layers(),layers().indexOf(selected),true)
   const tools=root.querySelectorAll('[data-tool]')
   for(const button of tools){

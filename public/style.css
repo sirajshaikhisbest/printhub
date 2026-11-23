@@ -372,3 +372,21 @@ dialog .row:first-child{justify-content:space-between;margin-bottom:12px}
 .inline-properties label{font-size:.78rem}
 .inline-properties input,.inline-properties select{min-height:34px;padding:5px 7px}
 .inline-editor-footer{display:grid;gap:6px}
+
+.product-page .studio-layout > .panel:first-child{--surface:#faf9f6;--ink:#23241f;--muted:#595b51;--raised:#eeece5;--border:#dcd9d0;--accent:#202923;--on:#fff;min-width:0;background:var(--surface);color:var(--ink)}
+.product-page .studio-layout > .panel:first-child select,.product-page .studio-layout > .panel:first-child input{--bg:#fff;color-scheme:light}
+.product-view-tabs{gap:8px}
+.product-view-tabs .pill{min-height:36px}
+.inline-editor-stage{position:relative;background:#edebe4}
+.inline-canvas-side{position:absolute;top:9px;left:9px;padding:4px 9px;border-radius:6px;background:#faf9f6ce;color:#33352f;font-size:.73rem;pointer-events:none}
+.inline-toolstrip{background:#f3f1eb;border:1px solid #e1ddd2;border-radius:8px;padding:6px 7px}
+.inline-toolstrip button{min-height:38px}
+.collection-reference{width:100%;padding:7px 10px;background:#ffffffd9}
+.showroom{grid-template-rows:auto 1fr auto auto}
+.showroom.has-selection .showroom-garment[aria-pressed=false]{opacity:1}
+.showroom-garment[aria-pressed=true]{transform:translateZ(34px) rotateY(0) translateY(2px)}
+.showroom-inspector{position:relative;right:auto;bottom:auto;justify-self:center;width:min(92%,780px);margin-top:12px;grid-row:4}
+@media(max-width:650px){
+ .showroom-inspector{bottom:auto;margin-bottom:6px}
+ .inline-toolstrip{margin-inline:0}
+}

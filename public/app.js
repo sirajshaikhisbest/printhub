@@ -1,5 +1,4 @@
 import {mountInlineEditor} from './inline-editor.js'
-import {tintGarment} from './color-preview.js'
 import {collectionImages,featuredArtwork,roundNeckBlank} from './collection.js'
 import {createHistory} from './studio-history.js'
 import {ownerOverview,ownerQueue,ownerReports,ownerBoard} from './owner-tools.js'
@@ -240,31 +239,10 @@ function compareApparel(){
  update()
 }
 function safeColor(c){return palette[c]||(/^#[a-f0-9]{6}$/i.test(c)?c:'#858579')}
-const colorPhotoCache=new Map()
-async function drawColorPhoto(surface,source,tint,detail){
- const key=source+':'+tint
- let asset=colorPhotoCache.get(key)
- if(!asset){
-  asset=(async()=>{
-   const image=loadImage(source);await image.decode()
-   const sheet=document.createElement('canvas')
-   sheet.width=image.naturalWidth;sheet.height=image.naturalHeight
-   const ctx=sheet.getContext('2d',{willReadFrequently:true})
-   ctx.drawImage(image,0,0)
-   const pixels=ctx.getImageData(0,0,sheet.width,sheet.height)
-   tintGarment(pixels.data,sheet.width,sheet.height,tint,detail)
-   ctx.putImageData(pixels,0,0)
-   return sheet.toDataURL('image/webp',.91)
-  })()
-  colorPhotoCache.set(key,asset)
-  if(colorPhotoCache.size>48)colorPhotoCache.delete(colorPhotoCache.keys().next().value)
- }
- const url=await asset
- if(surface.isConnected)surface.src=url
-}
 function productPage(){
  const p=products.find(x=>x.id===path[1])
  if(!p)return missing('Product unavailable')
+ document.body.classList.add('product-page')
  main.innerHTML='<section class="wrap"><div class="page-title"><div class="eyebrow">'+esc(p.category)+'</div><h1>'+esc(p.name)+'</h1><p>'+esc(p.fabric)+' · '+esc(p.gsm)+' GSM'+'</p></div><div class="studio-layout"><div class="panel stack"><div class="stage">'+canvas()+'</div><label>Colour<select id="product-color">'+options(p.colors,p.colors[0])+'</select></label><a class="button" id="customize" href="/studio?product='+esc(p.id)+'">Customize this style</a></div><div class="stack"><div class="panel stack"><h3>Bulk pricing</h3><div class="table-scroll"><table><thead><tr><th>Minimum pieces</th><th>Base / piece</th></tr></thead><tbody>'+p.tiers.map(([n,r])=>'<tr><td>'+n+'+</td><td>'+money(r)+'</td></tr>').join('')+'</tbody></table></div><label>Quantity<input id="estimate-count" type="number" min="1" value="'+p.tiers[0][0]+'"></label><p id="product-estimate"></p><p class="help">'+'Your final quote is confirmed on WhatsApp.</p></div><div class="panel stack" id="sizes"><h3>Size chart</h3>'+chart(p)+'</div></div></div></section>'
  const color=main.querySelector('#product-color')
  const photoStage=main.querySelector('.stage')
@@ -272,60 +250,60 @@ function productPage(){
  gallery.className='collection-views row'
  photoStage.after(gallery)
  const editorRoot=document.createElement('div')
- editorRoot.className='inline-product-editor';editorRoot.id='product-inline-editor';editorRoot.hidden=true
+ editorRoot.className='inline-product-editor';editorRoot.id='product-inline-editor'
+ photoStage.hidden=true;gallery.hidden=true
  gallery.after(editorRoot)
- const toggle=document.createElement('button')
- toggle.type='button';toggle.className='button';toggle.textContent='Edit directly on the garment'
- toggle.setAttribute('aria-controls',editorRoot.id);toggle.setAttribute('aria-expanded','false')
+ const lookup=c=>draft.lines.find(line=>line.product===p.id&&line.color===c)
  const studioLink=main.querySelector('#customize')
  studioLink.classList.add('secondary');studioLink.textContent='Open full Design Studio'
- studioLink.before(toggle)
- const lookup=c=>draft.lines.find(line=>line.product===p.id&&line.color===c)
- let editor=null
- toggle.onclick=()=>{
-  const open=editorRoot.hidden
-  editorRoot.hidden=!open;photoStage.hidden=open;gallery.hidden=open
-  toggle.setAttribute('aria-expanded',String(open))
-  toggle.textContent=open?'Back to product photos':'Edit directly on the garment'
-  if(open&&!editor){
-   editor=mountInlineEditor(editorRoot,{
-    product:p,paint:(...args)=>paint(...args,true),getColor:()=>color.value,readArtwork,notice,
-    getDraft:c=>clone(lookup(c)?.design||{front:[],back:[]}),
-    saveDraft:(c,design)=>{
-     let line=lookup(c)
-     if(!line){line=makeLine(p,c);draft.lines.push(line)}
-     line.design=clone(design)
-     return save('ph-draft',draft)
-    },
-    openStudio:c=>{location.href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(c)}
-   })
-  }
-  if(open)editorRoot.scrollIntoView({block:'nearest'})
+ const mode=document.createElement('div')
+ mode.className='product-view-tabs row';mode.setAttribute('aria-label','Product view')
+ mode.innerHTML='<button type="button" class="pill" aria-pressed="true">Customize</button><button type="button" class="pill" aria-pressed="false">Product photos</button>'
+ photoStage.before(mode)
+ const [designTab,photoTab]=mode.querySelectorAll('button')
+ const setMode=editing=>{
+  editorRoot.hidden=!editing;photoStage.hidden=editing;gallery.hidden=editing
+  designTab.setAttribute('aria-pressed',String(editing));photoTab.setAttribute('aria-pressed',String(!editing))
  }
+ designTab.onclick=()=>setMode(true)
+ photoTab.onclick=()=>setMode(false)
+ const editor=mountInlineEditor(editorRoot,{
+  product:p,paint:(surface,product,shade,side,layers,index,guides)=>{
+   const galleryPhoto=collectionImages(product,shade)?.[side]
+   const customPhoto=product[side]
+   const scene=layers.length||!(customPhoto||galleryPhoto)?product:{...product,[side]:customPhoto||galleryPhoto}
+   paint(surface,scene,shade,side,layers,index,guides&&layers.length>0,true)
+  },getColor:()=>color.value,readArtwork,notice,
+  getDraft:c=>clone(lookup(c)?.design||{front:[],back:[]}),
+  saveDraft:(c,design)=>{
+   let line=lookup(c)
+   if(!line){line=makeLine(p,c);draft.lines.push(line)}
+   line.design=clone(design)
+   return save('ph-draft',draft)
+  },
+  openStudio:c=>{location.href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(c)}
+ })
  let view='front'
  function updateGallery(){
-  const images=collectionImages(p,color.value)
-  const reference=collectionImages(p,p.colors[0])
-  const recolor=!images&&!!reference&&!p.front&&!p.back
-  const sources={
-   front:p.front||images?.front||(recolor?reference.front:color.value===p.colors[0]?stockPhoto(p):''),
-   back:p.back||images?.back||(recolor?reference.back:''),
-   ...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail||(recolor?reference.detail:'')})
-  }
+  const exact=collectionImages(p,color.value)
+  const images=exact||collectionImages(p,p.colors[0])
+  const isReference=!exact&&color.value!==p.colors[0]
+  const sources={front:p.front||images?.front||stockPhoto(p),back:p.back||images?.back,...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail})}
   const names={front:'Front',back:'Back',fit:'On model',detail:'Fabric detail'}
   if(!sources[view])view='front'
   gallery.innerHTML=Object.keys(names).filter(key=>sources[key]).map(key=>'<button type="button" class="pill" aria-pressed="'+(view===key)+'" data-view="'+key+'">'+names[key]+'</button>').join('')
   gallery.querySelectorAll('button').forEach(button=>button.onclick=()=>{view=button.dataset.view;updateGallery()})
   if(sources[view]){
    const pic=new Image()
-   pic.className='collection-photo';pic.alt=p.name+' — '+color.value+' — '+names[view]
+   pic.className='collection-photo'
+   pic.alt=p.name+' — '+names[view]+(isReference?' — reference color':' — '+color.value)
+   pic.src=sources[view]
    photoStage.replaceChildren(pic)
-   if(recolor){
-    pic.dataset.preview='color'
-    drawColorPhoto(pic,sources[view],safeColor(color.value),view==='detail').catch(()=>{
-     if(pic.isConnected)photoStage.textContent='This colour preview could not load.'
-    })
-   }else pic.src=sources[view]
+   if(isReference){
+    const caption=document.createElement('p');caption.className='collection-reference help'
+    caption.textContent='Reference photo. Selected color: '+color.value+'.'
+    photoStage.append(caption)
+   }
   }else{
    photoStage.innerHTML=canvas()
    paint(photoStage.querySelector('canvas'),p,color.value)
@@ -333,7 +311,7 @@ function productPage(){
  }
  const update=()=>{
   updateGallery()
-  editor?.setColor(color.value)
+  editor.setColor(color.value)
   const customize=main.querySelector('#customize')
   customize.href='/studio?product='+encodeURIComponent(p.id)+'&color='+encodeURIComponent(color.value)
   main.querySelector('#featured-design')?.remove()
@@ -1015,7 +993,7 @@ function rack(){
  if(!styles.length)return
  const section=document.createElement('section')
  section.className='showroom';section.setAttribute('aria-labelledby','showroom-title')
- section.innerHTML='<svg class="rack-filters" width="0" height="0" aria-hidden="true"><defs><filter id="rack-edge-clean"><feMorphology in="SourceAlpha" operator="erode" radius="2.4" result="trimmed"/><feGaussianBlur in="trimmed" stdDeviation=".35" result="edge"/><feComposite in="SourceGraphic" in2="edge" operator="in"/></filter></defs></svg><div class="showroom-lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="showroom-sign"><h1 id="showroom-title">'+esc(settings.name)+'</h1><p>Custom apparel showroom</p></div><div class="showroom-scroll" tabindex="0" aria-label="Browse garments"><div class="showroom-track"><div class="showroom-rail" aria-hidden="true"></div>'+styles.map((p,i)=>'<button class="showroom-garment" data-garment="'+i+'" aria-pressed="false" aria-label="View '+esc(p.name)+'"><span class="showroom-hook" aria-hidden="true"></span>'+(p.front||rackPhoto(p)?'<img src="'+esc(p.front||rackPhoto(p))+'" alt="">':canvas(''))+'<span class="showroom-label">'+esc(p.name)+'</span></button>').join('')+'</div></div><div class="showroom-bar"><div class="showroom-instructions"><strong>Explore the rack</strong><span>Choose a garment to see the details.</span></div><div class="row showroom-nav"><button type="button" class="button secondary small" data-step="-1" aria-label="Previous garment">‹</button><button type="button" class="button secondary small" data-step="1" aria-label="Next garment">›</button></div><a class="button secondary small" href="#catalogue">Browse all apparel</a></div><div class="showroom-inspector" hidden></div>'
+ section.innerHTML='<svg class="rack-filters" width="0" height="0" aria-hidden="true"><defs><filter id="rack-edge-clean"><feMorphology in="SourceAlpha" operator="erode" radius=".85" result="trimmed"/><feGaussianBlur in="trimmed" stdDeviation=".35" result="edge"/><feComposite in="SourceGraphic" in2="edge" operator="in"/></filter></defs></svg><div class="showroom-lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="showroom-sign"><h1 id="showroom-title">'+esc(settings.name)+'</h1><p>Custom apparel showroom</p></div><div class="showroom-scroll" tabindex="0" aria-label="Browse garments"><div class="showroom-track"><div class="showroom-rail" aria-hidden="true"></div>'+styles.map((p,i)=>'<button class="showroom-garment" data-garment="'+i+'" aria-pressed="false" aria-label="View '+esc(p.name)+'"><span class="showroom-hook" aria-hidden="true"></span>'+(p.front||rackPhoto(p)?'<img src="'+esc(p.front||rackPhoto(p))+'" alt="">':canvas(''))+'<span class="showroom-label">'+esc(p.name)+'</span></button>').join('')+'</div></div><div class="showroom-bar"><div class="showroom-instructions"><strong>Explore the rack</strong><span>Choose a garment to see the details.</span></div><div class="row showroom-nav"><button type="button" class="button secondary small" data-step="-1" aria-label="Previous garment">‹</button><button type="button" class="button secondary small" data-step="1" aria-label="Next garment">›</button></div><a class="button secondary small" href="#catalogue">Browse all apparel</a></div><div class="showroom-inspector" hidden></div>'
  main.prepend(section)
  const garments=[...section.querySelectorAll('[data-garment]')]
  const inspector=section.querySelector('.showroom-inspector')
