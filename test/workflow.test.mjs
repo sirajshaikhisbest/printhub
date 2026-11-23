@@ -166,3 +166,27 @@ test('bulk catalogue edits adjust only selected styles and preserve unrelated li
  const all=await call('admin',undefined,owner.session)
  assert.equal(all.products[0].tiers[0][1],273.9)
 })
+
+test('all listed colors have front and back image sources across product and editor',async()=>{
+ const {garmentPhoto,collectionImages}=await import('../public/collection.js')
+ const {access}=await import('node:fs/promises')
+ for(const product of seedProducts){
+  for(const color of product.colors){
+   for(const side of ['front','back']){
+    for(const editable of [false,true]){
+     const preview=garmentPhoto(product,color,side,{editable})
+     assert.match(preview.source,/^\/images\//,product.name+' '+color+' '+side)
+     await access(new URL('../public'+preview.source,import.meta.url))
+    }
+   }
+   const photos=collectionImages(product,color)
+   if(photos)for(const path of Object.values(photos))await access(new URL('../public'+path,import.meta.url))
+  }
+ }
+ const redVneck=garmentPhoto(seedProducts[1],'red','back',{editable:true})
+ assert.equal(redVneck.reference,false)
+ assert.match(redVneck.source,/style-2\/colors\/red\/back.webp$/)
+ const creamOversized=garmentPhoto(seedProducts[3],'cream','back',{editable:true})
+ assert.equal(creamOversized.reference,false)
+ assert.match(creamOversized.source,/style-4\/colors\/cream\/back.webp$/)
+})

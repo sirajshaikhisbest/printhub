@@ -24,7 +24,7 @@ export function mountInlineEditor(root,{product,paint,getColor,readArtwork,getDr
   <label>Size<input data-field="size" type="range" min="12" max="200"></label>
   <label>Rotation<input data-field="rotation" type="range" min="-180" max="180"></label>
  </div>
- <div class="inline-editor-footer"><span role="status" class="help" data-save-state></span><button type="button" class="button" data-studio>Continue to order setup</button></div>`
+ <p class="help" data-photo-notice hidden></p><div class="inline-editor-footer"><span role="status" class="help" data-save-state></span><button type="button" class="button" data-studio>Continue to order setup</button></div>`
  const canvas=root.querySelector('canvas')
  const file=root.querySelector('input[type=file]')
  const properties=root.querySelector('.inline-properties')
@@ -44,7 +44,10 @@ export function mountInlineEditor(root,{product,paint,getColor,readArtwork,getDr
  }
  function render(){
   root.querySelector('.inline-canvas-side').textContent=side==='front'?'Front':'Back'
-  paint(canvas,product,currentColor,side,layers(),layers().indexOf(selected),true)
+  const photo=paint(canvas,product,currentColor,side,layers(),layers().indexOf(selected),true)
+  const photoNote=root.querySelector('[data-photo-notice]')
+  photoNote.hidden=!photo?.reference
+  photoNote.textContent=photo?.reference?'Reference garment photo. Selected color: '+currentColor+'.':''
   const tools=root.querySelectorAll('[data-tool]')
   for(const button of tools){
    const tool=button.dataset.tool

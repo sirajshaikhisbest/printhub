@@ -1,5 +1,5 @@
 import {mountInlineEditor} from './inline-editor.js'
-import {collectionImages,featuredArtwork,roundNeckBlank} from './collection.js'
+import {collectionImages,featuredArtwork,garmentPhoto} from './collection.js'
 import {createHistory} from './studio-history.js'
 import {ownerOverview,ownerQueue,ownerReports,ownerBoard} from './owner-tools.js'
 import {palette,categories,quote} from './data.js'
@@ -66,7 +66,7 @@ function loadImage(src){
  if(!imageCache.has(src)){const img=new Image();img.src=src;imageCache.set(src,img)}
  return imageCache.get(src)
 }
-const frontSource=(product,color,which)=>product[which]||roundNeckBlank(product,color,which)||(which==='front'&&product.colors?.[0]===color?(/^style-(?:[1-9]|1[0-9]|2[0-5])$/.test(product.id)?'/images/blank/'+product.id+'.webp':''):'')
+const frontSource=(product,color,which)=>garmentPhoto(product,color,which,{editable:true}).source
 async function preparePreview(product,color,which,layers){
  const sources=[frontSource(product,color,which),...layers.filter(x=>x.kind==='image').map(x=>x.src)]
  await Promise.all(sources.filter(Boolean).map(src=>loadImage(src).decode().catch(()=>{})))
@@ -269,10 +269,10 @@ function productPage(){
  photoTab.onclick=()=>setMode(false)
  const editor=mountInlineEditor(editorRoot,{
   product:p,paint:(surface,product,shade,side,layers,index,guides)=>{
-   const galleryPhoto=collectionImages(product,shade)?.[side]
-   const customPhoto=product[side]
-   const scene=layers.length||!(customPhoto||galleryPhoto)?product:{...product,[side]:customPhoto||galleryPhoto}
+   const preview=garmentPhoto(product,shade,side,{editable:layers.length>0})
+   const scene=preview.source?{...product,[side]:preview.source}:product
    paint(surface,scene,shade,side,layers,index,guides&&layers.length>0,true)
+   return preview
   },getColor:()=>color.value,readArtwork,notice,
   getDraft:c=>clone(lookup(c)?.design||{front:[],back:[]}),
   saveDraft:(c,design)=>{
@@ -288,7 +288,7 @@ function productPage(){
   const exact=collectionImages(p,color.value)
   const images=exact||collectionImages(p,p.colors[0])
   const isReference=!exact&&color.value!==p.colors[0]
-  const sources={front:p.front||images?.front||stockPhoto(p),back:p.back||images?.back,...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail})}
+  const sources={front:garmentPhoto(p,color.value,'front').source||stockPhoto(p),back:garmentPhoto(p,color.value,'back').source,...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail})}
   const names={front:'Front',back:'Back',fit:'On model',detail:'Fabric detail'}
   if(!sources[view])view='front'
   gallery.innerHTML=Object.keys(names).filter(key=>sources[key]).map(key=>'<button type="button" class="pill" aria-pressed="'+(view===key)+'" data-view="'+key+'">'+names[key]+'</button>').join('')
@@ -529,7 +529,8 @@ function studio(){
    return z.x-dx<a.x||z.x+dx>a.x+a.w||z.y-dy<a.y||z.y+dy>a.y+a.h
   })
   const low=layers.some(z=>{const img=z.kind==='image'&&loadImage(z.src);return img?.naturalWidth&&img.naturalWidth<(z.width/a.w*a.cm/2.54*150)})
-  main.querySelector('#quality').textContent=[outside?'Artwork extends outside the print area.':'',low?'Image may look soft at this print size.':''].filter(Boolean).join(' ')
+  const preview=garmentPhoto(p,l.color,side,{editable:true})
+  main.querySelector('#quality').textContent=[preview.reference?'Reference garment photo. Selected color: '+l.color+'.':'',outside?'Artwork extends outside the print area.':'',low?'Image may look soft at this print size.':''].filter(Boolean).join(' ')
  }
  const tool=main.querySelector('#layer-tools')
  tool.innerHTML=(layers.length?'<label>Active layer<select id="layer-select"><option value="-1">Select a layer</option>'+layers.map((x,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+esc(x.kind==='text'?x.text:'Artwork '+(i+1))+'</option>').join('')+'</select></label>':'')+(selectedLayer?'<div class="columns" style="margin-top:9px">'+(selectedLayer.kind==='text'?'<label>Text<input id="layer-text" value="'+esc(selectedLayer.text)+'"></label><label>Font<select id="layer-font">'+options(['Arial','Georgia','Courier New'],selectedLayer.font)+'</select></label><label>Text colour<input type="color" id="layer-fill" value="'+esc(selectedLayer.fill)+'"></label>':'')+'<label>Width<input id="layer-width" type="range" min="15" max="200" value="'+selectedLayer.width+'"></label><label>Rotation<input id="layer-rotation" type="range" min="-180" max="180" value="'+selectedLayer.rotation+'"></label><label>Horizontal position<input id="layer-x" type="range" min="0" max="300" value="'+selectedLayer.x+'"></label><label>Vertical position<input id="layer-y" type="range" min="0" max="320" value="'+selectedLayer.y+'"></label></div><button class="button secondary small" id="delete-layer" style="margin-top:8px">Delete layer</button>':'')
