@@ -17,14 +17,6 @@ const imageCache=new Map()
 const paintVersions=new WeakMap()
 const stockPhoto=p=>collectionImages(p,p.colors?.[0])?.front||(p.id?.match(/^style-(?:[1-9]|1[0-9]|2[0-5])$/)?'/images/catalogue/'+p.id+'.webp':'')
 const rackPhoto=p=>['style-1','style-25','style-3','style-4','style-9','style-11'].includes(p.id)?'/images/collection/'+p.id+'/rack.webp':''
-const clothingPaths={
- tee:'M98 51 L128 40 Q150 53 172 40 L202 51 L262 80 L242 135 L209 121 L211 277 Q150 289 89 277 L91 121 L58 135 L38 80 Z',
- oversized:'M89 48 L128 36 Q150 49 172 36 L211 48 L272 89 L251 147 L219 131 L221 278 Q150 290 79 278 L81 131 L49 147 L28 89 Z',
- long:'M99 51 L128 40 Q150 53 172 40 L201 51 L237 73 L271 265 L227 272 L207 138 L211 277 Q150 289 89 277 L93 138 L73 272 L29 265 L63 73 Z',
- tank:'M103 52 L128 41 Q150 58 172 41 L197 52 Q190 114 213 128 L215 277 Q150 288 85 277 L87 128 Q110 114 103 52 Z',
- crop:'M98 51 L128 40 Q150 53 172 40 L202 51 L262 80 L242 130 L208 120 L214 210 Q150 219 86 210 L92 120 L58 130 L38 80 Z',
- fitted:'M98 51 L128 40 Q150 53 172 40 L202 51 L251 80 L235 124 L202 115 Q191 169 211 277 Q150 289 89 277 Q109 169 98 115 L65 124 L49 80 Z'
-}
 let products=[],settings={},user=null,toastTimer,slideTimer
 let draft=read('ph-draft',{id:crypto.randomUUID(),lines:[],form:{}})
 let active=0,side='front',selected=-1
@@ -83,37 +75,16 @@ function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=
   const w=custom.naturalWidth*scale,h=custom.naturalHeight*scale
   ctx.drawImage(custom,(300-w)/2,(320-h)/2,w,h)
  }else{
-  if(custom){custom.addEventListener('load',repaint,{once:true})}
-  const kind=p.shape||'tee'
-  const shape=clothingPaths[kind]||clothingPaths[/hood|zip|long/.test(kind)&&kind!=='sleevehood'?'long':kind==='sleevehood'?'tank':'tee']
-  const garment=new Path2D(shape)
-  const tint=palette[color]||(/^#[a-f0-9]{6}$/i.test(color)?color:'#636659')
-  ctx.save()
-  ctx.shadowColor='#0005';ctx.shadowBlur=15;ctx.shadowOffsetY=8;ctx.fillStyle=tint;ctx.fill(garment);ctx.restore()
-  ctx.save();ctx.clip(garment)
-  const gradient=ctx.createLinearGradient(40,0,269,280)
-  gradient.addColorStop(0,'#ffffff48');gradient.addColorStop(.36,'#ffffff00');gradient.addColorStop(.77,'#00000010');gradient.addColorStop(1,'#00000058')
-  ctx.fillStyle=gradient;ctx.fillRect(0,0,300,320)
-  if(kind==='waffle'||(p.fabric||'').includes('mesh')){
-   ctx.strokeStyle='#ffffff17';ctx.lineWidth=.7
-   for(let x=0;x<300;x+=4){ctx.beginPath();ctx.moveTo(x,30);ctx.lineTo(x,300);ctx.stroke()}
-   for(let y=35;y<295;y+=4){ctx.beginPath();ctx.moveTo(30,y);ctx.lineTo(270,y);ctx.stroke()}
+  const loading=custom&&!custom.complete
+  if(loading){
+   custom.addEventListener('load',repaint,{once:true})
+   custom.addEventListener('error',repaint,{once:true})
   }
-  ctx.strokeStyle='#0003';ctx.lineWidth=2
-  ctx.beginPath();ctx.moveTo(87,268);ctx.quadraticCurveTo(150,280,213,268);ctx.stroke()
-  if(kind==='jersey'||kind==='raglan'){ctx.fillStyle='#ffffff2b';ctx.fill(new Path2D('M26 68L99 49L127 41L94 127L44 154Z M274 68L201 49L173 41L206 127L256 154Z'))}
-  ctx.restore()
-  ctx.lineWidth=2;ctx.strokeStyle='#0005';ctx.stroke(garment)
-  if(/hood/.test(kind)||kind==='zip'){
-   ctx.fillStyle=tint;ctx.fill(new Path2D('M110 66 Q109 10 150 10 Q191 10 191 66 Q150 81 110 66Z'))
-   ctx.stroke(new Path2D('M116 63 Q121 17 150 16 Q179 17 184 63 Q150 73 116 63Z'))
-   if(which==='front'){ctx.stroke(new Path2D('M114 225L186 225L203 258L97 258Z'));ctx.stroke(new Path2D('M139 59L136 111 M160 59L165 107'))}
-  }else{
-   ctx.fillStyle='#1d1d1d';ctx.fill(new Path2D(which==='back'?'M124 42Q150 53 176 42Q150 61 124 42Z':kind==='vneck'?'M122 42L150 77L178 42Q150 56 122 42Z':'M121 42Q150 52 179 42Q151 75 121 42Z'))
-   if(which==='front'&&/polo/.test(kind)){ctx.fillStyle=tint;ctx.fill(new Path2D('M122 42L146 59L128 77L116 54Z M178 42L154 59L172 77L184 54Z'));ctx.stroke(new Path2D('M151 60L151 112'))}
-  }
-  if(which==='front'&&kind==='pocket')ctx.stroke(new Path2D('M171 102L202 102L202 127L186 135L171 127Z'))
-  if(which==='front'&&/zip|henley/.test(kind))ctx.stroke(new Path2D('M150 64L150 '+(kind==='zip'?277:110)))
+  ctx.fillStyle='#50534e'
+  ctx.font='14px system-ui'
+  ctx.textAlign='center'
+  ctx.fillText(loading?'Loading garment preview…':'Garment preview unavailable',150,160)
+  return
  }
  if(showArea){
   const a=p.area||placement
