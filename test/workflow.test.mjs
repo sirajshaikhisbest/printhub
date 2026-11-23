@@ -176,6 +176,8 @@ test('all listed colors have front and back image sources across product and edi
     for(const editable of [false,true]){
      const preview=garmentPhoto(product,color,side,{editable})
      assert.match(preview.source,/^\/images\//,product.name+' '+color+' '+side)
+     assert.equal(preview.reference,false,product.name+' '+color+' '+side)
+     assert.ok(preview.source.includes('/'+color+'/')||preview.source.endsWith('/blank-'+color+'.webp'))
      await access(new URL('../public'+preview.source,import.meta.url))
     }
    }

@@ -1,3 +1,5 @@
+import {palette,seedProducts} from './data.js'
+
 const styles=[
  ['peaks','#e7d9bd'],['crest','#693b44'],['crest','#f2e8d6'],['waves','#c8cfb1'],['sweep','#ece3ca'],
  ['crest','#723e45'],['sweep','#eee2ce'],['waves','#d3e4fa'],['jersey','#fff3e0'],['crest','#283e65'],
@@ -6,29 +8,32 @@ const styles=[
  ['jersey','#f7e3cd'],['crest','#68574b'],['diamond','#e5dfcb'],['peaks','#d2dbbb'],['diamond','#56614b']
 ]
 const roundNeckVariants=new Set(['olive','cream','navy','red'])
-const vNeckVariants=new Set(['black','navy','olive','red'])
-const oversizedVariants=new Set(['cream','black','navy','red'])
+const authoredEditorFronts=new Set(['style-2','style-4','style-6','style-25'])
+const seededStyles=new Map(seedProducts.map(product=>[product.id,product.colors[0]]))
+
 export function collectionImages(product,color){
- const index=Number(product.id?.match(/^style-([1-9]|1[0-9]|2[0-5])$/)?.[1]||0)
- if(!styles[index-1])return null
- const variant=(index===1&&roundNeckVariants.has(color))||(index===2&&vNeckVariants.has(color))||(index===4&&oversizedVariants.has(color))||((index===6||index===25)&&['black','navy','olive','red'].includes(color))
- if(!variant&&color!==product.colors?.[0])return null
- const path='/images/collection/'+product.id+'/'+(variant?'colors/'+color+'/':'')
- return {front:path+'front.webp',back:path+'back.webp',...((index===2||index===4)&&variant?{}:{fit:path+'fit.webp'}),detail:path+'detail.webp'}
+ const baseColor=seededStyles.get(product.id)
+ if(!baseColor||!Object.hasOwn(palette,color))return null
+ const folder='/images/collection/'+product.id+'/'
+ const path=folder+'colors/'+color+'/'
+ const hasVariantFit=(product.id==='style-1'&&roundNeckVariants.has(color))||
+  (['style-6','style-25'].includes(product.id)&&color!==baseColor)
+ const fit=color===baseColor?folder+'fit.webp':hasVariantFit?path+'fit.webp':null
+ return {front:path+'front.webp',back:path+'back.webp',detail:path+'detail.webp',...(fit?{fit}:{})}
 }
 
 export function garmentPhoto(product,color,side,{editable=false}={}){
- if(product[side])return {source:product[side],reference:false}
+ const baseColor=seededStyles.get(product.id)
+ const upload=product[side]
  const images=collectionImages(product,color)
- const reference=collectionImages(product,product.colors?.[0])
- if(!reference)return {source:'',reference:false}
- if(!editable)return {source:(images||reference)[side],reference:!images}
- if(side==='back')return {source:(images||reference).back,reference:!images}
- if(product.id==='style-1'&&(color==='black'||roundNeckVariants.has(color))){
+ if(upload&&(color===product.colors?.[0]||!baseColor))return {source:upload,reference:color!==product.colors?.[0]}
+ if(!images)return {source:'',reference:false}
+ if(!editable||side==='back')return {source:images[side],reference:false}
+ if(product.id==='style-1'){
   return {source:'/images/collection/style-1/blank-'+color+'.webp',reference:false}
  }
- if((product.id==='style-2'&&vNeckVariants.has(color))||(product.id==='style-4'&&oversizedVariants.has(color)))return {source:images.front,reference:false}
- return {source:'/images/blank/'+product.id+'.webp',reference:color!==product.colors?.[0]}
+ if(authoredEditorFronts.has(product.id)&&color!==baseColor)return {source:images.front,reference:false}
+ return {source:images.front.replace(/front\.webp$/,'editor.webp'),reference:false}
 }
 
 export function featuredArtwork(product,color){

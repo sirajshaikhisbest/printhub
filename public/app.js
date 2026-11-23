@@ -240,7 +240,7 @@ function productPage(){
  photoTab.onclick=()=>setMode(false)
  const editor=mountInlineEditor(editorRoot,{
   product:p,paint:(surface,product,shade,side,layers,index,guides)=>{
-   const preview=garmentPhoto(product,shade,side,{editable:layers.length>0})
+   const preview=garmentPhoto(product,shade,side,{editable:true})
    const scene=preview.source?{...product,[side]:preview.source}:product
    paint(surface,scene,shade,side,layers,index,guides&&layers.length>0,true)
    return preview
@@ -256,15 +256,16 @@ function productPage(){
  })
  let view='front'
  function updateGallery(){
-  const exact=collectionImages(p,color.value)
-  const images=exact||collectionImages(p,p.colors[0])
-  const isReference=!exact&&color.value!==p.colors[0]
-  const sources={front:garmentPhoto(p,color.value,'front').source||stockPhoto(p),back:garmentPhoto(p,color.value,'back').source,...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail})}
+  const images=collectionImages(p,color.value)
+  const front=garmentPhoto(p,color.value,'front')
+  const back=garmentPhoto(p,color.value,'back')
+  const sources={front:front.source,back:back.source,...(p.front||p.back?{}:{fit:images?.fit,detail:images?.detail})}
   const names={front:'Front',back:'Back',fit:'On model',detail:'Fabric detail'}
   if(!sources[view])view='front'
   gallery.innerHTML=Object.keys(names).filter(key=>sources[key]).map(key=>'<button type="button" class="pill" aria-pressed="'+(view===key)+'" data-view="'+key+'">'+names[key]+'</button>').join('')
   gallery.querySelectorAll('button').forEach(button=>button.onclick=()=>{view=button.dataset.view;updateGallery()})
   if(sources[view]){
+   const isReference=(view==='front'?front:view==='back'?back:null)?.reference
    const pic=new Image()
    pic.className='collection-photo'
    pic.alt=p.name+' — '+names[view]+(isReference?' — reference color':' — '+color.value)
