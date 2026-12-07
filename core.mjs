@@ -1,6 +1,7 @@
 import {seedProducts,quote} from './public/data.js'
 const encoder=new TextEncoder()
-export const defaults={name:'PrintHub',logo:'',theme:'Foundry',announcement:'Bulk custom apparel for teams, events & brands',announcementOn:true,whatsapp:'',slides:[
+const storefrontBrand={name:'Prinhub',logo:'/images/prinhub-logo.webp',brandingRevision:1}
+export const defaults={...storefrontBrand,theme:'Foundry',announcement:'Bulk custom apparel for teams, events & brands',announcementOn:true,whatsapp:'',slides:[
  {title:'Your design.\nOur craft.',text:'Design custom tees, hoodies and jerseys for your team. Preview every detail, mix sizes and colours, and get one quote for the whole order.',image:'/images/hero.webp'},
  {title:'Built for\nyour team.',text:'Collect sizes, names and numbers in one place and see the finished look before you order.',image:'/images/hero-waffle.webp'},
  {title:'Make it\nyour own.',text:'Upload a logo, start with a template and create a design that looks like your team.',image:'/images/hero-team.webp'}
@@ -85,7 +86,9 @@ export async function api(req,db,env={}){
   let d={}
   if(method==='POST'){const raw=await req.text();if(raw.length>3900000)fail('Upload is too large.',413);try{d=JSON.parse(raw)}catch{fail('Invalid request.')}if(!d||typeof d!=='object'||Array.isArray(d))fail('Invalid request.')}
   const products=await db.get('products')||seedProducts
-  const settings=await db.get('settings')||defaults
+  const savedSettings=await db.get('settings')
+  const settings=savedSettings?.brandingRevision===storefrontBrand.brandingRevision
+   ?savedSettings:{...defaults,...savedSettings,...storefrontBrand}
   const token=req.headers.get('cookie')?.match(/(?:^|; )ph_session=([a-f0-9-]+)/)?.[1]
   const sessionKey=token?'session:'+await digest(token):null
   const session=sessionKey?await db.get(sessionKey):null
@@ -258,7 +261,7 @@ export async function api(req,db,env={}){
    }
    if(route[1]==='settings'){
     const slides=(d.slides||[]).slice(0,10).map(s=>({title:text(s.title,100),text:text(s.text,300),image:publicImage(s.image)})).filter(s=>s.title)
-    const next={name:text(d.name,40)||defaults.name,logo:publicImage(d.logo),theme:themes.includes(d.theme)?d.theme:'Foundry',announcement:text(d.announcement,200),announcementOn:!!d.announcementOn,whatsapp:text(d.whatsapp,25).replace(/\D/g,''),slides:slides.length?slides:defaults.slides}
+    const next={brandingRevision:storefrontBrand.brandingRevision,name:text(d.name,40)||defaults.name,logo:publicImage(d.logo),theme:themes.includes(d.theme)?d.theme:'Foundry',announcement:text(d.announcement,200),announcementOn:!!d.announcementOn,whatsapp:text(d.whatsapp,25).replace(/\D/g,''),slides:slides.length?slides:defaults.slides}
     next.logo=await storePublicImage(db,next.logo)
     next.slides=await Promise.all(next.slides.map(async slide=>({...slide,image:await storePublicImage(db,slide.image)})))
     await db.put('settings',next);await audit('Updated store settings','');return json({settings:next})

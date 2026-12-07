@@ -30,7 +30,7 @@ p{color:var(--muted)}
 header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 max(4vw,calc((100vw - var(--max))/2));gap:22px;border-bottom:1px solid var(--border);background:var(--bg)}
 .brand{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:1.42rem;letter-spacing:-.07em;white-space:nowrap}
 .brand .mark{color:var(--accent);font-size:1.38rem;margin-right:7px}
-.brand img{width:32px;height:32px;object-fit:contain;margin-right:7px}
+.brand img{width:32px;height:32px;object-fit:contain;margin-right:7px;border-radius:5px}
 header nav,.nav-actions{display:flex;align-items:center;gap:28px;font-size:.9rem;font-weight:700}
 header nav a{color:var(--muted)}
 header nav a:hover{color:var(--ink)}
