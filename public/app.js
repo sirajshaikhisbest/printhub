@@ -116,8 +116,8 @@ function paint(canvas,p,color,which='front',layers=[],selectedIndex=-1,showArea=
 const canvas=(label='Garment preview')=>'<canvas width="600" height="640" role="img" aria-label="'+label+'"></canvas>'
 function setBrand(){
  document.documentElement.dataset.theme=settings.theme||'Foundry'
- document.title=(settings.name||'Prinhub')+' — Bulk Apparel Studio'
- document.querySelectorAll('.brand').forEach(b=>b.innerHTML=(settings.logo?'<img src="'+esc(settings.logo)+'" alt="">':'<span class="mark">✳</span>')+esc(settings.name||'Prinhub'))
+ document.title=(settings.name||'Printhub')+' — Bulk Apparel Studio'
+ document.querySelectorAll('.brand').forEach(b=>b.innerHTML=(settings.logo?'<img src="'+esc(settings.logo)+'" alt="">':'<span class="mark">✳</span>')+esc(settings.name||'Printhub'))
  document.querySelector('.announcement')?.remove()
  if(settings.announcementOn&&settings.announcement)document.querySelector('header').insertAdjacentHTML('beforebegin','<div class="announcement"><span aria-hidden="true">✦</span>'+esc(settings.announcement)+'</div>')
 }

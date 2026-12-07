@@ -1,6 +1,6 @@
 import {seedProducts,quote} from './public/data.js'
 const encoder=new TextEncoder()
-const storefrontBrand={name:'Prinhub',logo:'/images/prinhub-logo.webp',brandingRevision:1}
+const storefrontBrand={name:'Printhub',logo:'/images/prinhub-logo.webp',brandingRevision:2}
 export const defaults={...storefrontBrand,theme:'Foundry',announcement:'Bulk custom apparel for teams, events & brands',announcementOn:true,whatsapp:'',slides:[
  {title:'Your design.\nOur craft.',text:'Design custom tees, hoodies and jerseys for your team. Preview every detail, mix sizes and colours, and get one quote for the whole order.',image:'/images/hero.webp'},
  {title:'Built for\nyour team.',text:'Collect sizes, names and numbers in one place and see the finished look before you order.',image:'/images/hero-waffle.webp'},
@@ -88,7 +88,9 @@ export async function api(req,db,env={}){
   const products=await db.get('products')||seedProducts
   const savedSettings=await db.get('settings')
   const settings=savedSettings?.brandingRevision===storefrontBrand.brandingRevision
-   ?savedSettings:{...defaults,...savedSettings,...storefrontBrand}
+   ?savedSettings:savedSettings?.brandingRevision===1
+    ?{...savedSettings,name:savedSettings.name==='Prinhub'?storefrontBrand.name:savedSettings.name}
+    :{...defaults,...savedSettings,...storefrontBrand}
   const token=req.headers.get('cookie')?.match(/(?:^|; )ph_session=([a-f0-9-]+)/)?.[1]
   const sessionKey=token?'session:'+await digest(token):null
   const session=sessionKey?await db.get(sessionKey):null
